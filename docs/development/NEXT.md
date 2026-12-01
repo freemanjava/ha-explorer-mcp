@@ -81,6 +81,7 @@ done
 | 07 | Controlled Change (Admin) — gated | 0 / 1 |
 | 08 | v1.0 Release | 39 / 39 |
 | 09 | Automation Logic & Trace Steps | 15 / 15 |
+| 10 | Extended Read (Dashboards, Logs, MQTT) — gated | 0 / 3 |
 
 Counts include each phase's decision entries, which are boxes too. Phase 08's
 ticks are D-08-1…D-08-20, P8-01, P8-02, P8-03, P8-04, P8-05, P8-07, P8-08, P8-09, P8-10, P8-11, P8-12, P8-13, P8-14, P8-15, P8-16, P8-17, P8-18, P8-06 and P8-19.
@@ -89,6 +90,8 @@ Phases 00–04 are milestone M1 (v1 observer); phase 05 (M2) is complete. Phase 
 ships them as v1.0 and runs before 06–07, which stay gated: they open only on an
 explicit owner decision plus a fresh security review, and need v1 usage data. Phase 09
 (automation logic, F-53) is v1.1, read-only, and not gated: it adds two read tools, no write path.
+Phase 10 (extended read, F-58) is gated: it widens the read surface and opens only on the
+owner's answers to D-10-1…D-10-3 plus a security review.
 
 Last refreshed: 2026-10-06 (`P9-05`)
 
@@ -98,7 +101,7 @@ Last refreshed: 2026-10-06 (`P9-05`)
      grep -c '^\*\*Triage:\*\* `queue-next`' docs/development/FINDINGS.md  (etc.)
      This block exists so captured work cannot quietly rot: every session sees it. -->
 
-`blocks-active` 0 · `queue-next` 0 · `defer` 7 · `unknown` 0 (open)
+`blocks-active` 0 · `queue-next` 0 · `defer` 8 · `unknown` 0 (open)
 
 > Any `blocks-active` is stop-work. If `queue-next` is non-zero and the queue
 > above has fewer than 3 rows, drain it with `devflow plan` before continuing —
@@ -107,7 +110,7 @@ Last refreshed: 2026-10-06 (`P9-05`)
 > An open `unknown` outranks the queue: it is an assumption the plan already
 > rests on. Run `devflow verify` before building further on it.
 
-**F-53** closed `done` by `P9-05`. **F-57** closed `done` by `P9-06`. **F-56** closed `done` by `P9-08`. **F-55** closed `done` by `P9-07` (D-09-7). **F-54** closed `done` by `verify` (2026-10-05): every other path shape matches Core 2026.9.4. **F-51** closed `done` by `P8-19`. No `blocks-active` (**F-45** closed `done` by `P8-13`, 2026-10-04). **F-46** closed `done` by `P8-16`. **F-47** closed `done` by `P8-17`. **F-50** closed `done` by `P8-18`; **F-49** closed `done` by `P8-14`. Seven `defer`s: **F-52** (no LICENSE; owner deferred 2026-10-04), **F-32** (D-05-7's
+**F-53** closed `done` by `P9-05`. **F-57** closed `done` by `P9-06`. **F-56** closed `done` by `P9-08`. **F-55** closed `done` by `P9-07` (D-09-7). **F-54** closed `done` by `verify` (2026-10-05): every other path shape matches Core 2026.9.4. **F-51** closed `done` by `P8-19`. No `blocks-active` (**F-45** closed `done` by `P8-13`, 2026-10-04). **F-46** closed `done` by `P8-16`. **F-47** closed `done` by `P8-17`. **F-50** closed `done` by `P8-18`; **F-49** closed `done` by `P8-14`. Eight `defer`s: **F-58** (extended read sources; phase 10 is gated on D-10-1…D-10-3), **F-52** (no LICENSE; owner deferred 2026-10-04), **F-32** (D-05-7's
 `search/related` fallback), **F-33** (phase 06 topic), **F-34** (non-admin gets
 no automation hypotheses), **F-36** (statistics-based staleness; re-triage on v1
 usage data), **F-43** (TLS; re-triage with remote access), **F-44** (configurable budget limits; v1 usage data). No open `unknown` (**F-54** `verify`d 2026-10-05, **F-48** 2026-10-04, both closed `done`).

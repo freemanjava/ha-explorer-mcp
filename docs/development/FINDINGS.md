@@ -1287,3 +1287,10 @@ is a change to D-05-3 and wants its own decision.
 **Impact:** `P9-03`'s step-to-node join silently misses every step under a bare parallel branch, so a trace can't say which of those actions ran or failed. `get_automation_logic` shows a path that matches no trace step. The fix is a path change in the walker (wrap a bare branch so its node sits at `…/parallel/I/sequence/0`) plus the corrected test. It is confined to `P9-01`'s code.
 **Triage:** `done`
 **Outcome:** became `P9-06`, queued ahead of `P9-03` (`plan`, 2026-10-05); closed by `P9-06`: a bare `parallel` branch maps to `…/parallel/I/sequence/0`.
+
+### F-58 · The Observer cannot read dashboards, App/host logs or raw MQTT, so a real diagnosis stopped at its edge · 2026-12-01
+**Kind:** `idea`
+**What:** A live investigation (dashboard buttons disagreeing with the physical state of a light and a lamp; cleared only by restarting Home Assistant) needed Lovelace config and resources, Zigbee2MQTT logs, Core/Supervisor logs and raw MQTT messages. None are readable through the Observer, by design (gateway deny set, no broker credential), so the only offered route was SSH into the host. The restart then erased the evidence and the root cause was never established.
+**Impact:** The Observer can say *what* is stale but not *why*, which is the half an engineer needs. The workaround (shell access) is strictly worse than a typed, bounded read surface. This is the reading half of a wider ask; the writing half is Phase 07 and a separate owner decision (the owner prefers to build their own write tool later).
+**Triage:** `defer`
+**Outcome:** Written up as **Phase 10** (`phases/10-extended-read.md`, gated, three `needs-decision` boxes D-10-1…D-10-3). Becomes tasks via `devflow plan` once those are answered.
