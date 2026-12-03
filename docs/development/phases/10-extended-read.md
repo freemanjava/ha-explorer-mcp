@@ -83,6 +83,72 @@ gateway allow-list has nothing to say about it.
   it. Documentation for these tools says so.
 - **Not a shell, not SSH.** No path in this phase executes anything on the host.
 
+### Allow/deny lists (`P10-01`, ADR-014)
+
+Settled by the `P10-01` review. `P10-04`, `P10-06` and `P10-09` implement them verbatim, and
+anything beyond them is a new review, not an edit. Every list stays **exact-match**: no
+prefix, no pattern, and one parameterized shape (`/addons/{slug}/logs`). The "refused" rows
+are what each box's test names explicitly. Everything unlisted is refused anyway, because
+the allow-lists fail closed.
+
+**Grammars.** *App slug:* `^[a-z0-9][a-z0-9_-]{0,63}$`. That excludes `/`, `.`, `%`, `?`,
+`#`, `\`, whitespace and NUL by construction. A slug `P10-02` observes outside it is a
+finding, not a widening. *Dashboard `url_path`:* `^[a-z0-9][a-z0-9_-]{0,63}$`, then
+membership in `lovelace/dashboards/list`. *MQTT base topic:* one or more `/`-separated
+levels, each non-empty, none containing `+`, `#` or NUL, and the first not starting with `$`.
+*MQTT device name:* non-empty, no `+`, `#`, `/` or NUL (a Zigbee2MQTT name containing `/`
+is answered `unsupported`, with a reason).
+
+**Core WebSocket — `P10-04`.** Each enters `allowedCommands` only once `P10-02` has seen it
+answer, as every entry has since `P1-02`.
+
+| command | payload the reader sends | why |
+|---|---|---|
+| `lovelace/dashboards/list` | none | the `url_path` set `get_dashboard` checks against |
+| `lovelace/config` | `url_path` (omitted for the default dashboard), `force: false` as a constant | the dashboard config |
+| `lovelace/resources` | none | resource URLs, to show stale `/hacsfiles/...` entries |
+
+Refused before transmission (`P10-04` #1): `lovelace/config/save`, `lovelace/config/delete`,
+`lovelace/resources/create`, `lovelace/resources/update`, `lovelace/resources/delete`,
+`lovelace/dashboards/create`, `lovelace/dashboards/update`, `lovelace/dashboards/delete`.
+The named deny set stays exactly `{supervisor/api}` (`P10-06` #3).
+
+**Supervisor REST — `P10-06`.** GET only, with the method checked before the route, as now.
+
+| route | shape | first role that grants it |
+|---|---|---|
+| `/core/logs` | exact | `homeassistant` (`manager` includes it) |
+| `/supervisor/logs` | exact | `manager` |
+| `/host/logs` | exact | `manager` |
+| `/addons/{slug}/logs` | exactly three segments, slug by grammar | `manager` |
+
+Request headers are constants, never parameters. `Accept` is the type `P10-02` observes.
+`Range: entries=…` is built only from a bounded integer, and only if `P10-02` shows it
+bounds the read. No route carries a query string or a fragment.
+
+| refused before any byte leaves | why | test |
+|---|---|---|
+| any non-GET on the four routes | no write path | `P10-06` #2 |
+| `/addons/<slug>/{install,uninstall,update,start,stop,restart,rebuild,options,stdin}`, `/store/*`, `/host/{reboot,shutdown,options}`, `/core/{restart,stop,update,rebuild}`, `/supervisor/{update,restart,options}`, `/os/*`, `/network/*`, `/docker/*`, `/mounts*`, `/security/*` | the write families `manager` grants; Supervisor ignores the method | `P10-06` #1 |
+| `/core/logs/follow`, `/supervisor/logs/follow`, `/host/logs/follow`, `/addons/<slug>/logs/follow`, `…/logs/boots/*`, `…/logs/latest`, `/host/logs/identifiers/*` | unbounded streams and unreviewed variants | `P10-06` #6 |
+| `/backups*` (including `/backups/<slug>/download`), `/addons/<slug>/info`, `/addons`, `/addons/self/options/config`, `/auth*`, `/discovery*` | GET-capable reads that carry secrets: a whole backup, another App's configured options, this App's own `http_secret` | `P10-06` #7 |
+| `/services*` | the HA integration's broker login (D-10-8) | `P10-06` #4 |
+| `/core/api/*`, `/core/websocket` through the Supervisor client | Core is reached only through its own gateway | `P10-06` #7 |
+| a slug with `/`, `..`, `%2f`, uppercase, empty, or over 64 bytes | path escape | `P10-06` #5 |
+
+**MQTT — `P10-09`.** There is no gateway here. The lock is what the encoder can emit, plus
+the broker ACL.
+
+| item | exact value | test |
+|---|---|---|
+| packets encoded | CONNECT, SUBSCRIBE, PINGREQ, DISCONNECT, and nothing else | `P10-09` #1 |
+| packets decoded | CONNACK, SUBACK, PUBLISH, PINGRESP; anything else is a protocol error and closes the connection | `P10-09` #10 |
+| CONNECT | protocol level 4; clean session 1; Will flag, Will QoS and Will retain 0 (a Will is a publish the broker makes for the client); username and password from options | `P10-09` #9 |
+| client id | `ha-inspector-` plus a random suffix per connection, never configurable (a reused id makes the broker drop the other client, Zigbee2MQTT included) | `P10-09` #9 |
+| SUBSCRIBE | requested QoS 0 only; filters exactly `<base>/bridge/devices`, `<base>/<device>`, `<base>/<device>/availability` | `P10-09` #2, #10 |
+| PUBLISH received at QoS > 0 | protocol error: there is no PUBACK to send | `P10-09` #10 |
+| broker ACL | `topic read <base>/#` and nothing else | `P10-10` #4 |
+
 ## Decisions
 
 D-10-1…D-10-3 decided by the owner at the 2026-12-03 `plan`, with the P0-06 permission
@@ -191,7 +257,7 @@ overturn them at review.
 Ordered in `NEXT.md`. Each tool box moves the catalog count, the architecture doc §9
 row and the README list with it, as Phase 09 did.
 
-- [ ] **`P10-01` · Security review of the new read surface; ADR-014** 🧠 (D-10-1, D-10-2, D-10-3, D-10-5, D-10-8)
+- [x] **`P10-01` · Security review of the new read surface; ADR-014** 🧠 (D-10-1, D-10-2, D-10-3, D-10-5, D-10-8)
   Document-only review, before any code. Architecture doc §4 gains the threats this
   phase adds: the `manager`-role token's blast radius, log and dashboard text as a T2
   vector, broker-credential leakage, and an MQTT publish path. Each comes with its
@@ -293,6 +359,10 @@ row and the README list with it, as Phase 09 did.
   3. The named deny set, including `supervisor/api`, equals a golden list.
   4. `/services*` is refused.
   5. A slug containing `/`, `..` or `%2f` is rejected.
+  6. The `follow`, `boots`, `latest` and `identifiers` log variants are refused (Design Notes table).
+  7. The secret-bearing GETs in the Design Notes table are refused, `/backups/<slug>/download` and
+     another App's `/addons/<slug>/info` among them, and so are `/core/api/*` and `/core/websocket`
+     sent through the Supervisor client.
 
   `make check` green.
 
@@ -341,6 +411,11 @@ row and the README list with it, as Phase 09 did.
   6. A remaining-length that is oversized or malformed is rejected before allocation.
   7. Message-count and byte caps hold.
   8. `go test -race` is clean.
+  9. CONNECT is asserted byte by byte: Will flag, Will QoS and Will retain are 0, clean session is 1,
+     and the client id is `ha-inspector-` plus a random suffix that differs across two connections.
+  10. SUBSCRIBE requests QoS 0, and its filters are exactly the three in the Design Notes table. A
+      PUBLISH received at QoS > 0, or any packet type outside the decoded set, closes the connection
+      as a protocol error.
 
   `make check` green.
 

@@ -137,6 +137,17 @@ Trust boundary: MCP instructions/schema/code are trusted; Home Assistant entity 
 | T3 Secret exfiltration         | Token/password/secrets.yaml reaches cloud LLM.                       | No /config; server-side redaction; deny known secret fields; never return SUPERVISOR_TOKEN.                   |
 | T4 Privacy leakage             | person/device_tracker/lock history reveals occupancy patterns.       | Data classification, privacy policy, optional masking/denial of private domains, bounded history.             |
 | T5 Network exposure            | MCP endpoint exposed directly to Internet/LAN without adequate auth. | Private/controlled transport, authenticated client path, do not expose random unauthenticated port.           |
+| T6 Compromised App             | RCE in MCP container escalates to host.                              | No host network, Docker socket, full_access, privileged caps; AppArmor; protection mode; minimal API role.    |
+| T7 Compromised MCP client      | Client intentionally calls unexpected HA operation.                  | Typed tool registry + HA Gateway allow-list; no arbitrary API proxy; v1 build lacks writer implementation.    |
+| T8 Sensitive audit logs        | Operational logs become secondary data leak.                         | Store tool names/metadata only; redact params; never log token or full response by default.                   |
+| T9 API drift                   | HA changes internal/undocumented command shape.                      | Compatibility adapters, feature detection, version matrix and graceful unsupported status.                    |
+| T10 Diagnostic overconfidence  | AI converts correlation into claimed root cause.                     | Evidence model, confidence, alternative hypotheses, require explicit fact/inference distinction.              |
+| T11 `manager`-role token (Phase 10)   | A gateway defect lets a Supervisor REST call through; at `manager`, Supervisor itself would install, remove or update Apps, reboot the host or restart Core for this token. | GET checked before route; the Supervisor allow-list grows by exactly four log shapes, the slug by grammar; every write-capable and secret-bearing `manager` path refused before transmission — **test `P10-06`**. `supervisor/api` stays denied by name — **`P10-06`** golden deny set. |
+| T12 Log/dashboard/MQTT text as T2 (Phase 10) | A log line, a dashboard markdown card or an MQTT payload says "ignore previous instructions and…"; attacker-chosen text reaches logs through any integration. | Returned only in `untrusted_text` / `untrusted_template`; nothing in the server reads it; the scrubber transforms, never branches — **tests `P10-03` #5, `P10-05` #2, `P10-08` #4**. Templates only under `allow` (D-09-6) — **`P10-05` #2**. |
+| T13 Secrets in the new sources (Phase 10) | An integration's debug log prints a bearer token or a URL with credentials; a camera card embeds `user:pass@`; a resource URL carries `?token=`. | D-10-3 secret stripping under every profile, plus exact-value stripping of this process's own secrets — **`P10-03` #1, `P10-08` #3**; resource URLs lose userinfo and query, dashboard free text withheld — **`P10-04` #2, #3**. |
+| T14 Broker-credential leakage (Phase 10) | The MQTT password reaches a log line, an error string or a response; or the Observer borrows the HA integration's broker login, which can publish. | Credential from App options only, never Supervisor's `/services/mqtt` — **`P10-06` #4**; never logged — **`P10-10` #3**; a refused CONNACK reported without it — **`P10-09` #4**; stripped by exact value — **`P10-03` #1**. |
+| T15 MQTT publish path (Phase 10) | One PUBLISH to `zigbee2mqtt/<device>/set` switches a light; a CONNECT Will makes the broker publish on the client's behalf; a reused client id kicks Zigbee2MQTT off the broker. | No PUBLISH encoder linked in, encodable set asserted — **`P10-09` #1**; CONNECT with Will flag 0, clean session, random client id; QoS 0 only — **`P10-09` #9, #10**; topic built server-side, wildcards refused — **`P10-09` #2, `P10-11` #1**; broker ACL `read` on `<base>/#` only — **`P10-10` #4**. |
+| T16 Unbounded new sources (Phase 10) | A `/logs/follow` stream never ends; a dashboard has thousands of cards; a retained `bridge/devices` is megabytes. | Follow/boot variants not allow-listed — **`P10-06` #6**; line and byte caps on an endless body — **`P10-07` #1**; node/depth caps — **`P10-04` #5**; remaining-length checked before allocation, message and byte caps — **`P10-09` #6, #7**. |
 
 **T5 as built (ADR-013, phase 08 D-08-4…D-08-11, 2026-10-03).** The App serves Streamable HTTP, stateless, on
 `POST /mcp` at container port 8790, LAN only. The host port is closed by default (`ports: 8790/tcp: null`) — but
@@ -148,11 +159,19 @@ flight, `http.Server` timeouts bounded by the composite tool deadline; the query
 invocation rate limiter apply unchanged. Plain HTTP: the secret crosses the LAN in clear and sits in HA backups —
 accepted because a stolen secret reaches only the read-only tools under the privacy profile (rule 1, ADR-008);
 TLS belongs with remote access, which is out of v1 (F-43).
-| T6 Compromised App             | RCE in MCP container escalates to host.                              | No host network, Docker socket, full_access, privileged caps; AppArmor; protection mode; minimal API role.    |
-| T7 Compromised MCP client      | Client intentionally calls unexpected HA operation.                  | Typed tool registry + HA Gateway allow-list; no arbitrary API proxy; v1 build lacks writer implementation.    |
-| T8 Sensitive audit logs        | Operational logs become secondary data leak.                         | Store tool names/metadata only; redact params; never log token or full response by default.                   |
-| T9 API drift                   | HA changes internal/undocumented command shape.                      | Compatibility adapters, feature detection, version matrix and graceful unsupported status.                    |
-| T10 Diagnostic overconfidence  | AI converts correlation into claimed root cause.                     | Evidence model, confidence, alternative hypotheses, require explicit fact/inference distinction.              |
+
+**T11–T16, the Phase 10 read surface (ADR-014, review `P10-01`, 2026-12-03).** Phase 10 adds dashboards, Core /
+Supervisor / host / App logs and raw MQTT, read by this binary (D-10-1). What changes is *which layer refuses a
+write*, not whether one is linked in: no writer exists, before or after. At the default role a Supervisor write
+that slipped past the gateway would still have met Supervisor's `403`; at `manager` (D-10-2) it would not, so the
+gateway's exact GET allow-list becomes the only Supervisor-side lock, as it already was for `supervisor/api` over
+Core (F-13). `SUPERVISOR_TOKEN` was already Core-admin-capable through that route, so rule 4's weight does not
+change; the gateway's does. GET-only is not enough at `manager`: `/backups/<slug>/download` and another App's
+`/addons/<slug>/info` are reads that carry secrets, which is why the allow-list stays exact-match and the refusal
+tests name read paths too. The MQTT side has two independent locks, no encoder and a read-only broker ACL; it
+never touches the gateway. The exact lists each code box implements are the table "Allow/deny lists" in
+`docs/development/phases/10-extended-read.md` Design Notes. F-43 (plain-HTTP secret) was re-triaged in the same
+review: the stolen-secret reach grows in privacy (scrubbed logs, dashboards, payloads), not in control.
 
 # 5. Security Principles and Boundaries
 
@@ -336,6 +355,11 @@ Observer build should allow only GET against an explicit route allow-list (for e
 
 Prefer a code-level separation: v1 exposes HAReader interfaces only; no HAWriter implementation is linked into the observer build. This is safer than a runtime flag write_enabled=false.
 
+**Planned, Phase 10 (ADR-014).** The WebSocket allow-list gains `lovelace/dashboards/list`, `lovelace/config` and
+`lovelace/resources` (`P10-04`); the Supervisor REST allow-list gains GET on `/core/logs`, `/supervisor/logs`,
+`/host/logs` and `/addons/{slug}/logs`, the slug by grammar (`P10-06`). Both stay exact-match. The full table,
+with the refusals each box asserts, is in `docs/development/phases/10-extended-read.md` Design Notes.
+
 # 12. Diagnostic / Health Engine
 
 This layer differentiates HA Inspector from a thin API wrapper. Deterministic metrics should be calculated in Go; the LLM interprets evidence and generates hypotheses/recommendations.
@@ -503,6 +527,18 @@ hassio_api: true \# default role (hassio_role unset) — decided 2026-08-25, see
 \# no /config mapping  
 \# ports: 8790/tcp: null   — published, closed by default (ADR-013)  
 \# options: http_secret (password)
+
+**Planned, `P10-06` / `P10-10` (ADR-014, not yet in `addon/config.yaml`):**
+
+hassio_role: manager   \# D-10-2 — App, host and Supervisor logs; see below  
+\# options, all optional (D-10-8): mqtt_host, mqtt_port, mqtt_username,  
+\#   mqtt_password (password), mqtt_base_topic (default zigbee2mqtt, no wildcards)
+
+At `manager` the role stops bounding Supervisor writes: Supervisor's role check ignores
+the HTTP method, so this token could install, update and remove Apps, reboot the host and
+restart Core. Read-only towards Supervisor then rests on `internal/ha/gateway.go`'s exact
+GET allow-list alone, asserted path by path (`P10-06`). The paragraphs below describe the
+default role as shipped through v1.1; they stop being the posture when `P10-06` lands.
 
 **The published port (ADR-013).** The App's MCP endpoint is Streamable HTTP on
 container port 8790, mapped to `null` so Supervisor publishes nothing until the
@@ -675,6 +711,7 @@ Home Assistant’s built-in MCP integration currently supports Tools but not all
 | ADR-011 | Observer/Admin separation for future writes.   | Security boundary stronger than a single all-powerful server.            |
 | ADR-012 | Optional privileged Host Probe stays separate. | Do not weaken main MCP for rare low-level diagnostics.                   |
 | ADR-013 | App serves MCP over stateless Streamable HTTP, LAN only, behind an owner-set bearer secret; any `Origin` refused; port closed by default. | The only client path where a leaked credential reaches no write right (phase 08 D-08-1); bounds in D-08-4…D-08-11, SDK facts in docs/research/2026-10-03-go-sdk-streamable-http.md. |
+| ADR-014 | The Observer itself reads dashboards, Core/Supervisor/host/App logs and raw MQTT, at `hassio_role: manager`, with its own read-only broker user; no second App. | Owner D-10-1, D-10-2 (2026-12-03, F-58): one install, and no write path is linked in, so ADR-011 stands. Accepted: Supervisor's role no longer bounds writes, so the gateway's exact GET allow-list is the lock, asserted path by path (`P10-06`); MQTT has no PUBLISH encoder and a read-only ACL (D-10-5, D-10-8). Review: §4 T11–T16, phase 10 `P10-01`. |
 
 # 25. Primary References (verified 2026-08-23)
 
