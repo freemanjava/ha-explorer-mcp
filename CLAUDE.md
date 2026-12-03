@@ -279,9 +279,10 @@ Deliberately absent. Each needs a decision, not initiative:
 - **Persistent storage** beyond in-memory cache and audit — decided in phase 02
   on 2026-10-03: memory-only in v1 (Q10). Reopening needs a
   diagnostic memory-only demonstrably cannot deliver, and a new decision.
-- **Dashboard config, App/host logs or raw MQTT as read sources** — Phase 10 (F-58).
-  Owner decisions D-10-1…D-10-3 taken 2026-12-03 (in the Observer, `hassio_role:
-  manager`, profile-only redaction). Still nothing lands before `P10-01`'s security
-  review, and then only through Phase 10's boxes — never by initiative.
+- **Dashboard config, App/host logs or raw MQTT beyond Phase 10's table** — these
+  sources are no longer "not yet": `docs/development/phases/10-extended-read.md` builds
+  them, security-reviewed in `P10-01` (ADR-014, architecture doc §4 T11–T16). They land
+  only through Phase 10's boxes and only within the exact allow/deny table in its Design
+  Notes. A command, route, topic or option outside that table needs a new review.
 - **A generic `ws_call` / `rest_get` / "advanced mode" tool** — permanently out.
   This one is not a deferral.
