@@ -4,3 +4,8 @@
 Document-only review: §4 T11–T16, ADR-014, the §11.2/§15.2 planned deltas, the exact allow/deny table in the phase's Design Notes, F-43 re-triaged `defer`, and CLAUDE.md's "Not Yet" bullet now points at Phase 10.
 **Surprise:** GET-only does not make `manager` safe. `/backups/<slug>/download` and another App's `/addons/<slug>/info` are reads that carry secrets, so `P10-06` gained refusal item #7. On MQTT, a CONNECT Will is a publish the broker makes for the client, and a reused client id evicts Zigbee2MQTT, so `P10-09` gained #9 and #10. §4's table had been split in two by the T5 paragraph since phase 08; the paragraph now sits below the table.
 **Left open:** the `manager` regex's full path list is from the 2026-08-23 source reading, never observed live. The refusals don't depend on it because the allow-list is exact.
+
+### 2026-12-03 · P10-02
+Probes in `cmd/spike` (`SPIKE_EXTENDED=1`), research file and invented fixtures; Lovelace, four log routes and Z2M observed on the Pi.
+**Surprise:** `lovelace/config` with a `url_path` returned the default dashboard's exact bytes (F-60); Core's proxy answers 401 for `/api/hassio/addons` while App logs work with a known slug; Mosquitto credentials are not in any App option, so a probe user was needed.
+**Left open:** retained payload sizes and the non-admin Lovelace answer were not measured.

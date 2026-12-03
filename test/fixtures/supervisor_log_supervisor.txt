@@ -1,0 +1,2 @@
+[32m2026-12-03 10:00:00 INFO (MainThread) [supervisor.example] Example supervisor line[0m
+[33m2026-12-03 10:00:01 WARNING (MainThread) [supervisor.example] Example warning[0m

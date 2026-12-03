@@ -170,6 +170,12 @@ func run() error {
 	probeLogbookRestart(ctx, out, conn, ids)
 	probeArrivalRate(ctx, out, conn, ids, entityIDs)
 
+	// P10-02's three new sources. Opt-in like the ladder: they answer Phase 10's
+	// questions only and an unrelated probe run should not pay for them.
+	if os.Getenv("SPIKE_EXTENDED") != "" {
+		probeExtendedRead(ctx, out, conn, ids, red, baseURL, token)
+	}
+
 	// The P0-09 cost ladder answered its own question once
 	// (docs/research/2026-08-24-ha-multi-entity-query-cost.md) and costs up to
 	// runBudget to re-run: hundreds of calls at up to 200 ids, several minutes

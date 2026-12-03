@@ -1,0 +1,4 @@
+[
+  {"type": "module", "url": "/local/example/card.js"},
+  {"type": "module", "url": "/hacsfiles/example/example.js"}
+]

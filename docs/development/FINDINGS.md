@@ -1301,3 +1301,10 @@ is a change to D-05-3 and wants its own decision.
 **Impact:** Personal identity is exposed publicly. The repository's history was already rebuilt once to scrub exactly this (CLAUDE.md, secret scanning). Immediate remediation is done outside this finding: the clone's local `user.email` is now `noreply`, the two commits and PR #83's merge were recreated with identical trees, and the owner force-pushes them and asks GitHub Support to purge the old SHAs, which `refs/pull/83/head` keeps reachable. What remains open is the gap itself, which will recur in the next clone or on the next machine.
 **Triage:** `queue-next`
 **Outcome:** Proposed fix, two layers like the existing gitleaks pair. (1) `githooks/pre-commit` refuses a commit whose `git var GIT_AUTHOR_IDENT` or `GIT_COMMITTER_IDENT` email is not a `users.noreply.github.com` address. It fails closed, and the check is identity-shape only, so the hook itself never names the personal address. (2) CI's `secrets` job fails a push or PR containing any commit whose author or committer email is outside the noreply set (`noreply@github.com` for web-flow merges). The owner also enables GitHub's "Block command line pushes that expose my email". (3) Something makes a missing hook visible: for example, `make check` fails when `core.hooksPath` is not `githooks`. CLAUDE.md's secret-scanning section names the new checks. Becomes a task at the next `plan`.
+
+### F-60 · `lovelace/config` with `url_path` returned the default dashboard's bytes · 2026-12-03
+**Kind:** `unknown`
+**What:** `P10-02` probe: `lovelace/config` for the default dashboard and for the first `url_path` in `lovelace/dashboards/list` returned identical JSON (141304 bytes both). Either `url_path` was ignored, or both name one dashboard. Unverified which.
+**Impact:** unknown pending verification — `P10-04` assumes `url_path` selects a dashboard.
+**Triage:** `queue-next`
+**Outcome:** `P10-04` must observe a second, distinct dashboard before relying on `url_path`; re-run the probe against every listed `url_path` if needed.
