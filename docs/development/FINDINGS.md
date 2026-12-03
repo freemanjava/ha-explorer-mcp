@@ -1292,5 +1292,5 @@ is a change to D-05-3 and wants its own decision.
 **Kind:** `idea`
 **What:** A live investigation (dashboard buttons disagreeing with the physical state of a light and a lamp; cleared only by restarting Home Assistant) needed Lovelace config and resources, Zigbee2MQTT logs, Core/Supervisor logs and raw MQTT messages. None are readable through the Observer, by design (gateway deny set, no broker credential), so the only offered route was SSH into the host. The restart then erased the evidence and the root cause was never established.
 **Impact:** The Observer can say *what* is stale but not *why*, which is the half an engineer needs. The workaround (shell access) is strictly worse than a typed, bounded read surface. This is the reading half of a wider ask; the writing half is Phase 07 and a separate owner decision (the owner prefers to build their own write tool later).
-**Triage:** `defer`
-**Outcome:** Written up as **Phase 10** (`phases/10-extended-read.md`, gated, three `needs-decision` boxes D-10-1…D-10-3). Becomes tasks via `devflow plan` once those are answered.
+**Triage:** `queue-next`
+**Outcome:** Written up as **Phase 10** (`phases/10-extended-read.md`). Owner answered D-10-1…D-10-3 at the 2026-12-03 `plan`. Became `P10-01`…`P10-12`, all queued; closes `done` with `P10-12`.

@@ -2,11 +2,11 @@
 
 **Milestone:** post-v1.1 (extends the Observer; independent of Phases 06–07) · **Target version:** v1.2
 
-> ⚠️ **Gated phase. Do not start on the strength of this file.** It widens what the
-> Observer can read, and every source below is one the gateway deny set currently
-> refuses or the App has no credential for. Opening it is an explicit owner decision
-> plus a fresh security review of the new read surface. It needs nothing from
-> Phase 07 and must not be built on a write path.
+> ⚠️ **Gated phase, gate opened 2026-12-03.** The owner answered D-10-1…D-10-3 at the
+> 2026-12-03 `plan`. The other half of the gate, a fresh security review of the new read
+> surface, is task **`P10-01`**, and **no code lands before it closes**. This phase widens
+> what the Observer can read. It needs nothing from Phase 07 and must not be built on a
+> write path.
 
 ## Origin
 
@@ -41,60 +41,349 @@ Phase 06 or 07.
 ## Add Under
 
 ```text
-internal/ha/lovelace/    # typed reader for dashboard config and resources
-internal/ha/logs/        # bounded log reader behind the Supervisor permission decision
-internal/mqtt/           # read-only subscriber, topic allow-list, own credentials
+internal/ha/lovelace/    # typed reader + mapper for dashboard config and resources (P10-04)
+internal/ha/logs/        # bounded Supervisor log reader (P10-07)
+internal/mqtt/           # read-only MQTT 3.1.1 subscriber subset, no PUBLISH encoder (P10-09)
+internal/redact/text.go  # free-text scrubber: carries out the decision (P10-03)
+internal/policy/text.go  # free-text classification: makes the decision (P10-03)
 internal/mcp/            # dashboard_tools.go, log_tools.go, mqtt_tools.go
 ```
+
+`internal/mqtt` sits beside `internal/ha`, not inside it: the broker is not Home
+Assistant, has its own credential and its own failure modes, and `internal/ha`'s
+gateway allow-list has nothing to say about it.
 
 ## Design Notes
 
 - **No tool accepts a route, command, path, topic pattern, query or code.** A log tool
-  takes an App slug from a closed set and a time window; an MQTT tool takes a device
-  friendly name and a bounded duration. The topic is constructed server-side.
+  takes a source from a closed set, an App slug checked against the installed set, and
+  a bounded line count. The MQTT tool takes a device name from Zigbee2MQTT's own device
+  list and a bounded duration. The topic is constructed server-side.
 - **The deny set stays in front.** `supervisor/api` remains refused by name. Logs go
   through a purpose-built typed reader, not by loosening that entry, and the new reader
   is covered by the same single-chokepoint test as F-18.
-- **Privacy is the hard part, not transport.** Dashboard YAML and logs contain names,
+- **The Supervisor role no longer bounds anything useful (D-10-2).** At `manager`,
+  Supervisor itself would let this App's token install, update and remove Apps and
+  reboot the host. Read-only towards Supervisor rests on the gateway's GET allow-list
+  alone, as it already did for `supervisor/api` (F-13). Tests assert it, path by path.
+- **Privacy is the hard part, not transport.** Dashboard config and logs contain names,
   addresses, device identifiers and sometimes secrets. Responses pass through the
-  existing redaction pipeline *and* a log-specific scrubber (tokens, passwords,
-  addresses, personal names), honour the privacy profile as `get_automation_logic`
-  does (D-09-5, D-09-6), and carry the `PrivateExcluded` count like other tools.
-- **Everything is bounded.** Time window, line count and bytes per call; truncation is
-  marked, never silent. An unavailable source returns `unsupported` with a reason, not
-  an empty result (doc §18).
-- **MQTT needs its own credential**: a broker user with `read` only on
-  `zigbee2mqtt/#`, stored in App options, never reusing an existing admin login. A
-  retained-message read is preferred to a live subscription; a live window is a
-  separate, budgeted call.
+  existing redaction pipeline *and* the free-text scrubber (D-10-3, D-10-7), honour the
+  privacy profile as `get_automation_logic` does (D-09-5, D-09-6), and carry the
+  `PrivateExcluded` count like other tools.
+- **Everything is bounded.** Line count and bytes per call; truncation is marked, never
+  silent. An unavailable source returns `unsupported` with a reason, not an empty
+  result (doc §18).
+- **MQTT needs its own credential** (D-10-8): a broker user with `read` only on the
+  Zigbee2MQTT base topic, set in App options, never reusing an existing login and never
+  fetched from Supervisor's `/services/mqtt`. A retained-message read is preferred to a
+  live subscription; a live window is a separate, budgeted call.
 - **Evidence order, not guesswork.** The log tool exists so a restart is not the only
   tool: operators should read the stale window *before* restarting HA, which destroys
   it. Documentation for these tools says so.
 - **Not a shell, not SSH.** No path in this phase executes anything on the host.
 
-## Tasks
-
-*Not planned.* See the gate above. Tasks are written by `devflow plan` once the
-decisions below are answered.
-
 ## Decisions
 
-- [ ] **`D-10-1` · `needs-decision` — Does the Observer gain these sources, or does a
-  second read-only process carry them?**
-  Adding a broker credential and a Supervisor log permission to the Observer changes
-  its security posture (ADR-011 argues posture, not just write). The owner decides
-  between extending the Observer (simpler install, larger blast radius) and a separate
-  read-only "Evidence" binary/App (cleaner boundary, two installs).
+D-10-1…D-10-3 decided by the owner at the 2026-12-03 `plan`, with the P0-06 permission
+evidence (`docs/research/2026-08-23-supervisor-permissions.md`) in hand. D-10-4…D-10-8
+were settled in the same `plan` to make the tasks spec-following. The owner may
+overturn them at review.
 
-- [ ] **`D-10-2` · `needs-decision` — Supervisor permission level for logs**
-  Reading App and host logs needs a Supervisor role beyond what the current App
-  manifest grants. Which role, and is it acceptable? Reuse the P0-06 permission
-  evidence before asking.
+- [x] **D-10-1 — The Observer gains all four sources; no second App** — owner, 2026-12-03 (F-58)
+  Dashboards, Core/Supervisor/host/App logs and raw MQTT are read by this binary and
+  shipped in this App. **Accepted risk:** the Observer now holds a `manager` Supervisor
+  role (D-10-2) and a broker credential (D-10-8), so a gateway defect costs more than it
+  did in v1.1. ADR-011's Observer/Admin split is unaffected, because no write path is
+  linked in. Recorded as ADR-014 (`P10-01`). **Rejected:** a split by posture (dashboards
+  and Core logs in the Observer, Supervisor-role logs and MQTT in a separate "Evidence"
+  App). That was the agent's recommendation, a cleaner boundary at the cost of a second
+  install. Also rejected: everything in a separate App, two installs even for dashboards
+  alone.
 
-- [ ] **`D-10-3` · `needs-decision` — Redaction policy for dashboard configs and logs**
-  What is dropped, what is hashed, and whether the owner may opt categories back in
-  per request. A dashboard config is closer to a user-authored document than an entity
-  record, so the existing rules may not transfer unchanged.
+- [x] **D-10-2 — `hassio_role: manager`** — owner, 2026-12-03 (F-58)
+  App logs (`/addons/<slug>/logs`, Zigbee2MQTT's included), `/host/logs` and
+  `/supervisor/logs` first open at `manager`. `/core/logs` opens at `homeassistant`,
+  which `manager` includes. **Accepted risk:** Supervisor's role check ignores the HTTP
+  method, so for this token it would allow App install/update/uninstall, host reboot,
+  network changes and Core restart. The only read-only lock towards Supervisor is then
+  the gateway's allow-list. **Compensating control (`P10-06`):** the allow-list grows by
+  exactly four GET path shapes, and a table test asserts every write-capable path the
+  `manager` regex grants is refused before transmission. **Rejected:** staying at
+  `default` with Core's `system_log/list`, which covers half of F-58 and no Zigbee2MQTT
+  log. Also rejected: `homeassistant`, which still reaches no App log.
+
+- [x] **D-10-3 — Redaction is profile-only, as D-09; no per-request opt-in** — owner, 2026-12-03 (F-58)
+  *Secrets are stripped under every profile:* bearer strings, JWT-shaped tokens,
+  `token=`/`password=`/`api_key` style key–value pairs, URL userinfo and `access_token`
+  query values, plus the exact values of this process's own secrets (`SUPERVISOR_TOKEN`,
+  `http_secret`, the broker password).
+  *Identifiers* (IPv4/IPv6, MAC, IEEE `0x…` addresses, registry-known names per D-10-7)
+  are kept under `allow`. Under `mask` and `deny` they are replaced by `redact`'s
+  existing per-process stable token, so the same device still correlates across lines
+  and across tools. `deny` additionally masks PRIVATE entity ids (D-09-4).
+  Dashboard templates follow D-09-6 and ship only under `allow`.
+  **This knowingly widens rule 6's echo exception:** log text is returned under every
+  profile, scrubbed, in `untrusted_text` fields, because a log withheld is no log at
+  all. Nothing in the server reads it. CLAUDE.md rule 6 is extended when the tools land
+  (`P10-08`, `P10-11`).
+  **Rejected:** scrubbing identifiers under every profile, which loses the address that
+  ties a Zigbee2MQTT line to an HA device. Also rejected: per-request opt-in, which lets
+  a tool parameter widen exposure, and HA-authored text (T2) can talk an agent into
+  setting it.
+
+- [x] **D-10-4 — Three new tools: `get_dashboard`, `get_logs`, `get_mqtt_messages`** — agent, 2026-12-03 `plan`
+  The catalog goes from 23 to 26 tools. Each one moves architecture doc §9, the README
+  and the catalog drift tests with it.
+  - `get_dashboard(dashboard?)`: `dashboard` is a `url_path` checked against
+    `lovelace/dashboards/list`; omitted means the default dashboard. It returns the
+    mapped config plus the resource list.
+  - `get_logs(source, app?, lines?)`: `source` ∈ `core|supervisor|host|app`. `app` is
+    required iff `source=app`, passes the slug grammar and must be in the installed set
+    from `/supervisor/info`. `lines` is bounded by a named constant.
+  - `get_mqtt_messages(device, listen_seconds?)`: `device` is a Zigbee2MQTT friendly
+    name from its retained `bridge/devices`. `listen_seconds` is 0 (the default, retained
+    only) up to a named cap.
+
+  Budget classes are set from `P10-12`'s measurement. **Rejected:** one `get_evidence`
+  tool with a source switch, which mixes three response shapes. Also rejected: one tool
+  per log source, four near-identical tools.
+
+- [x] **D-10-5 — MQTT is a hand-rolled 3.1.1 subscriber subset with no PUBLISH encoder** — agent, 2026-12-03 `plan`
+  `internal/mqtt` encodes CONNECT, SUBSCRIBE (QoS 0), PINGREQ and DISCONNECT, and only
+  *decodes* PUBLISH. **Why:** rule 1 and ADR-008 make read-only a property of what is
+  linked in. Any general client (`eclipse/paho.mqtt.golang`) links a `Publish` method,
+  and one publish to `zigbee2mqtt/<device>/set` switches a light. So there are two locks:
+  no encoder in the binary, and a read-only broker ACL. CLAUDE.md's "never hand-roll the
+  wire protocol" is about MCP; this is a deliberate, tested exception (`P10-09`).
+  **Rejected:** a pinned paho client, which is mature but links a write path and adds
+  dependencies on a Pi. Also rejected: MQTT over WebSocket, which adds a layer for
+  nothing.
+
+- [x] **D-10-6 — Dashboard config is mapped, never returned verbatim** — agent, 2026-12-03 `plan`
+  The config is a tree bounded by node and depth caps. Scalars are typed by the D-09-2
+  grammar. Entity ids follow the profile (D-09-4). Template strings (Jinja `{{`/`{%`
+  and button-card `[[[ … ]]]`) go to `untrusted_template` under `allow` only (D-09-6).
+  Other free text (titles, names, markdown bodies) is withheld and counted (D-09-2).
+  Resource URLs are returned with userinfo and query stripped: the path is what shows a
+  stale `/hacsfiles/...` resource. **Rejected:** verbatim config after scrubbing. That is
+  simpler, but it breaks D-09-2's withhold-free-text rule for one tool, and a dashboard
+  is mostly free text.
+
+- [x] **D-10-7 — "Personal names" means names the registry knows** — agent, 2026-12-03 `plan`
+  The name set is built from person entities and the user-visible names of devices,
+  entities and areas. It is replaced deterministically: transforming data, not
+  branching on it (rule 6). A name the registry does not know passes, and the tool
+  descriptions say so. **Rejected:** heuristic name detection, whose misses and false
+  hits are both unbounded and untestable.
+
+- [x] **D-10-8 — The broker credential comes from App options only** — agent, 2026-12-03 `plan`
+  Options: `mqtt_host`, `mqtt_port`, `mqtt_username`, `mqtt_password` (type `password`)
+  and `mqtt_base_topic` (default `zigbee2mqtt`, no wildcard characters). All optional:
+  unset means `get_mqtt_messages` answers `unsupported` with that reason. Never
+  Supervisor's `/services/mqtt`, which hands out the HA integration's own broker login,
+  one that can publish. The gateway keeps `/services*` refused, and a test asserts it.
+  **Rejected:** discovery through `/services/mqtt`. It is zero-config, but it is exactly
+  the credential the design notes forbid.
+
+## Tasks
+
+Ordered in `NEXT.md`. Each tool box moves the catalog count, the architecture doc §9
+row and the README list with it, as Phase 09 did.
+
+- [ ] **`P10-01` · Security review of the new read surface; ADR-014** 🧠 (D-10-1, D-10-2, D-10-3, D-10-5, D-10-8)
+  Document-only review, before any code. Architecture doc §4 gains the threats this
+  phase adds: the `manager`-role token's blast radius, log and dashboard text as a T2
+  vector, broker-credential leakage, and an MQTT publish path. Each comes with its
+  mitigation and the later box whose test asserts it. ADR-014 records D-10-1 and D-10-2.
+  §15.2's permission baseline is updated to `manager` plus the new options, marked
+  "planned, `P10-06`/`P10-10`". The review writes out the **exact** allow-list additions
+  (WebSocket commands and REST GET path shapes) and the explicit deny assertions, which
+  `P10-04`, `P10-06` and `P10-09` implement verbatim. It re-triages F-43 (plain-HTTP
+  bearer secret) now that the secret reads logs. CLAUDE.md's "Not Yet" bullet for these
+  sources is replaced by a pointer to this phase.
+  **DoD:** ADR-014 is in §24's table. Every new threat in §4 names a mitigation and the
+  task id of the test that asserts it. The allow/deny lists exist as a table in the phase
+  file's Design Notes. F-43's Outcome carries the re-triage. `make check` green (catalog
+  drift unaffected: no §9 row is added here).
+
+- [ ] **`P10-02` · Verify the three sources against the Pi** (D-10-4, D-10-6) `blocked:P10-01`
+  Extend `cmd/spike` with read-only, shapes-and-costs-only probes; the owner runs it and
+  pastes the report.
+  - Lovelace: `lovelace/dashboards/list`, `lovelace/config` (the default and one
+    `url_path`), `lovelace/resources`. Admin gating, storage vs YAML mode, bytes.
+  - Supervisor logs through Core's `/api/hassio/{core,supervisor,host,addons/<slug>}/logs`
+    with the admin token. Content type, line format, whether a `Range: entries=` header
+    bounds the read, default response size, time to first byte.
+  - Zigbee2MQTT: the owner runs `mosquitto_sub --retained-only` on `<base>/bridge/#`
+    from the Terminal App. Base topic, which topics are retained, and whether device
+    topics are retained (Zigbee2MQTT's default is not).
+
+  **DoD:** `docs/research/2026-12-xx-extended-read-sources.md` exists with each source's
+  shape, size and bounding mechanism, ids and names withheld. Invented fixtures matching
+  the observed shapes are in `test/fixtures/`. A premise this overturns (e.g. logs cannot
+  be bounded server-side, device topics are never retained) is filed as a finding, and
+  the boxes it voids are named for re-planning.
+
+- [ ] **`P10-03` · Free-text scrubber and its classification** 🧠 (D-10-3, D-10-7)
+  `internal/policy/text.go` decides each category's handling per profile.
+  `internal/redact/text.go` carries it out, reusing `redact`'s per-process stable token.
+  Input is byte-capped before scanning. The registry name set is injected, never
+  fetched here.
+  **DoD:** written red first.
+  1. Every secret shape in D-10-3 is stripped under all three profiles. A planted
+     `SUPERVISOR_TOKEN` value that matches no pattern is stripped by exact value.
+  2. IPv4, IPv6, MAC, IEEE and a registry name are unchanged under `allow` and tokenized
+     under `mask`/`deny`. The same value gets the same token within a process, and
+     different tokens across two processes.
+  3. Under `deny`, a PRIVATE entity id is masked.
+  4. Per-category counts are reported.
+  5. Prompt-like text passes through as data only.
+  6. Oversized or malformed Unicode yields no panic and a bounded run time.
+
+  `make check` green.
+
+- [ ] **`P10-04` · Lovelace reader and mapper** (D-10-6) `blocked:P10-02`
+  `internal/ha/lovelace/`: a `DashboardReader` interface, mapping to
+  `internal/model/dashboard.go`. The gateway WebSocket allow-list gains exactly
+  `P10-01`'s read commands.
+  **DoD:** written red first, against `P10-02`'s fixtures.
+  1. The read commands are allowed. `lovelace/config/save`, `lovelace/config/delete`,
+     `lovelace/resources/{create,update,delete}` and
+     `lovelace/dashboards/{create,update,delete}` are refused before transmission.
+  2. Template strings → `Templates` only. Free text → `Withheld`, counted. No fixture
+     string appears in the output (marshal and search).
+  3. Resource URLs lose userinfo and query.
+  4. An unknown dashboard → `ErrNotFound`; a YAML-mode or unreadable one →
+     `ErrUnsupported`. The two stay distinct.
+  5. Node/depth caps → `truncated`.
+  6. A malformed payload maps partial, no panic.
+
+  `make check` green.
+
+- [ ] **`P10-05` · Tool `get_dashboard`** (D-10-4, D-10-6, D-10-3) `blocked:P10-03,P10-04`
+  `internal/mcp/dashboard_tools.go`, plus a catalog row. The response carries provenance
+  and `partial`/`truncated`/`unsupported`. The catalog count goes to 24, with the §9 row
+  and the README moving too. CLAUDE.md rule 6's exception names this tool's
+  `untrusted_template`.
+  **DoD:** written red first.
+  1. Parity: the schema accepts no free-form route/command/path/query, and `dashboard`
+     passes the `url_path` grammar.
+  2. A template appears only under `allow`.
+  3. A PRIVATE id never appears under `deny`.
+  4. A non-admin principal gets `unsupported` with a reason, if `P10-02` shows the
+     commands are admin-gated.
+  5. The byte cap → `truncated`.
+  6. The token never appears in the response.
+
+  `make check` green.
+
+- [ ] **`P10-06` · `hassio_role: manager` and the four log routes** 🧠 (D-10-2, D-10-8) `blocked:P10-01`
+  In `addon/config.yaml`: `hassio_role: manager`, with the security comment rewritten to
+  say the role no longer bounds Supervisor writes. The gateway's Supervisor REST
+  allow-list gains GET on `/core/logs`, `/supervisor/logs`, `/host/logs` and
+  `/addons/{slug}/logs`, with the slug checked by grammar. Nothing else changes.
+  **DoD:** written red first.
+  1. A table test over every write-capable path family the `manager` regex grants
+     (`/addons/<slug>/{install,uninstall,update,start,stop,restart,rebuild,options}`,
+     `/store/*`, `/host/{reboot,shutdown,options}`, `/core/{restart,stop,update,rebuild}`,
+     `/supervisor/{update,restart,options}`, `/os/*`, `/network/*`, `/backups*`,
+     `/docker/*`): each is refused before any byte leaves.
+  2. Non-GET on the four log paths is refused.
+  3. The named deny set, including `supervisor/api`, equals a golden list.
+  4. `/services*` is refused.
+  5. A slug containing `/`, `..` or `%2f` is rejected.
+
+  `make check` green.
+
+- [ ] **`P10-07` · Bounded Supervisor log reader** (D-10-4) `blocked:P10-02,P10-06`
+  `internal/ha/logs/`: a `LogReader` interface. It streams the response and stops at a
+  line cap and a byte cap (named constants citing `P10-02`). It uses the `Range` bound
+  where `P10-02` showed it works.
+  **DoD:** written red first, against a fake Supervisor (`httptest`).
+  1. The caps hold on an endless body, which is reported `truncated`.
+  2. Supervisor absent → `ErrUpstreamUnavailable`, which the tool reports as
+     `unsupported` with a reason.
+  3. Context deadline honoured.
+  4. A connection dropped mid-stream is never reported as a complete read.
+  5. A 403 from Supervisor → `ErrPolicyDenied`, distinct from absent.
+
+  `make check` green.
+
+- [ ] **`P10-08` · Tool `get_logs`** (D-10-4, D-10-3) `blocked:P10-03,P10-07`
+  `internal/mcp/log_tools.go`, plus a catalog row. The App slug is checked against the
+  installed set read from `/supervisor/info`; an unknown slug → `ErrNotFound`. Lines go
+  through the scrubber and return in `untrusted_text`. The description tells the
+  operator to read logs *before* restarting. The catalog count goes to 25, with §9 and
+  the README moving too. CLAUDE.md rule 6 names log text as echoed data.
+  **DoD:** written red first.
+  1. Parity.
+  2. Scrubbing per profile holds end to end.
+  3. A log line carrying the real `SUPERVISOR_TOKEN` value never reaches the response.
+  4. A prompt-like line appears only inside `untrusted_text`.
+  5. `source=app` without `app`, or `app` without `source=app`, is a validation error.
+  6. An unknown slug → not found; Supervisor absent → `unsupported`.
+  7. The byte cap → `truncated`.
+
+  `make check` green.
+
+- [ ] **`P10-09` · Read-only MQTT subscriber** 🧠 (D-10-5)
+  `internal/mqtt/`: an MQTT 3.1.1 subset over TCP behind a `MessageReader` interface,
+  with deadlines on every read.
+  **DoD:** written red first, against an in-test fake broker.
+  1. The set of packet types the encoder can emit equals {CONNECT, SUBSCRIBE, PINGREQ,
+     DISCONNECT}; asserted by test, so a PUBLISH encoder cannot be added silently.
+  2. The topic is built from the base topic plus a name. A name containing `+`, `#`,
+     `/` or NUL is rejected.
+  3. A retained read returns its messages and stops at the deadline.
+  4. A refused CONNACK → `unsupported`, with the reason and without the password.
+  5. Broker gone → `ErrUpstreamUnavailable`.
+  6. A remaining-length that is oversized or malformed is rejected before allocation.
+  7. Message-count and byte caps hold.
+  8. `go test -race` is clean.
+
+  `make check` green.
+
+- [ ] **`P10-10` · Broker options and install docs** (D-10-8) `blocked:P10-09`
+  The App schema gains the D-10-8 options, loaded once with the password held in memory
+  only. The install docs gain a section on creating a Mosquitto user with
+  `topic read <base>/#` and nothing else.
+  **DoD:** written red first.
+  1. Options unset → MQTT disabled; the reason is available to the tool.
+  2. A base topic with a wildcard → configuration error at start.
+  3. The password never appears in any log line at any level (captured slog).
+  4. The docs section exists.
+
+  `make check` green.
+
+- [ ] **`P10-11` · Tool `get_mqtt_messages`** (D-10-4, D-10-3, D-10-5) `blocked:P10-02,P10-03,P10-10`
+  `internal/mcp/mqtt_tools.go`, plus a catalog row. `device` is checked against the
+  friendly names in retained `<base>/bridge/devices`; an unknown one → `ErrNotFound`.
+  The retained read comes first; `listen_seconds > 0` adds a bounded live window.
+  Payloads go through the scrubber and return as `untrusted_text`. The catalog count
+  goes to 26, with §9 and the README moving too. CLAUDE.md rule 6 names MQTT payloads.
+  **DoD:** written red first.
+  1. Parity, including that no topic or pattern parameter exists.
+  2. An unknown device → not found.
+  3. MQTT unconfigured → `unsupported` with D-10-8's reason, not an empty list.
+  4. No retained message → an explicit "none retained", distinct from "could not
+     check".
+  5. The `listen_seconds` cap holds.
+  6. Scrubbing per profile holds.
+  7. The byte cap → `truncated`.
+
+  `make check` green.
+
+- [ ] **`P10-12` · Observe on the Pi, measure, ship v1.2** `live-verify` `blocked:P10-05,P10-08,P10-11`
+  Deploy with `manager` and the broker user, and record what Supervisor shows for the
+  App's security rating. Re-run an F-58-shaped question (a dashboard button disagreeing
+  with a light) and record whether the answer cites dashboard config, a Zigbee2MQTT log
+  line and an MQTT message. Measure bytes and latency per tool under all three profiles.
+  Set caps and budget classes as constants citing the note. Bump `addon/config.yaml` to
+  `1.2.0`, with the README drift test following.
+  **DoD:** `docs/research/2026-12-xx-extended-read-on-pi.md` exists with measured sizes,
+  ids withheld. Caps and budget classes cite it. All three tools return non-empty
+  evidence under `allow` and the masked form under `deny`. `make check` green.
 
 ## Phase Definition of Done
 
@@ -102,9 +391,11 @@ decisions below are answered.
   route, path, topic or query.
 - A test asserts the deny set, including `supervisor/api`, is unchanged and still
   refused independently of the new readers.
+- A test asserts every write-capable path the `manager` role grants is refused before
+  transmission (`P10-06`).
 - Redaction tests cover tokens, passwords, addresses and personal names in dashboard
   configs and logs; truncation and `unsupported` are explicit in responses.
-- The MQTT credential is read-only and topic-scoped, and the install docs say how to
-  create it.
+- The MQTT credential is read-only and topic-scoped, the binary contains no PUBLISH
+  encoder, and the install docs say how to create the credential.
 - The Observer's write-incapability is provably unchanged.
 - `make check` is green.
