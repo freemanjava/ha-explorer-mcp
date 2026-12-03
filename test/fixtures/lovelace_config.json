@@ -1,0 +1,16 @@
+{
+  "button_card_templates": {"example_template": {"show_icon": true}},
+  "views": [
+    {
+      "title": "Example View",
+      "type": "sections",
+      "layout": {"max_columns": 3},
+      "cards": [
+        {"type": "grid", "cards": [{"type": "entities", "entities": ["light.example"]}]},
+        {"type": "vertical-stack", "cards": []},
+        {"type": "horizontal-stack", "cards": []},
+        {"type": "custom:example-card", "entity": "sensor.example"}
+      ]
+    }
+  ]
+}

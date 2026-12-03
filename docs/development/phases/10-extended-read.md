@@ -273,7 +273,7 @@ row and the README list with it, as Phase 09 did.
   file's Design Notes. F-43's Outcome carries the re-triage. `make check` green (catalog
   drift unaffected: no §9 row is added here).
 
-- [ ] **`P10-02` · Verify the three sources against the Pi** (D-10-4, D-10-6) `blocked:P10-01`
+- [x] **`P10-02` · Verify the three sources against the Pi** (D-10-4, D-10-6) `blocked:P10-01`
   Extend `cmd/spike` with read-only, shapes-and-costs-only probes; the owner runs it and
   pastes the report.
   - Lovelace: `lovelace/dashboards/list`, `lovelace/config` (the default and one

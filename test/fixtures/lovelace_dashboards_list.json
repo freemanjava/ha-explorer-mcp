@@ -1,0 +1,5 @@
+[
+  {"id": "dash_one", "icon": "mdi:view-dashboard", "mode": "storage", "require_admin": false, "show_in_sidebar": true, "title": "Example One", "url_path": "example-one"},
+  {"id": "dash_two", "icon": "mdi:chart-line", "mode": "storage", "require_admin": true, "show_in_sidebar": true, "title": "Example Two", "url_path": "example-two"},
+  {"filename": "example.yaml", "icon": "mdi:file-code", "mode": "yaml", "require_admin": false, "show_in_sidebar": false, "title": "Example YAML", "url_path": "example-yaml"}
+]

@@ -1,0 +1,2 @@
+2026-12-03 10:00:00.000 example-host systemd[1]: Example host line
+2026-12-03 10:00:01.000 example-host kernel: example kernel line
