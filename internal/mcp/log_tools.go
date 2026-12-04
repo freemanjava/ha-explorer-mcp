@@ -12,6 +12,7 @@ import (
 	"github.com/freemanjava/ha-explorer-mcp/internal/ha"
 	"github.com/freemanjava/ha-explorer-mcp/internal/ha/logs"
 	"github.com/freemanjava/ha-explorer-mcp/internal/model"
+	"github.com/freemanjava/ha-explorer-mcp/internal/policy"
 	"github.com/freemanjava/ha-explorer-mcp/internal/redact"
 )
 
@@ -54,19 +55,21 @@ func withLogTools(tools []Tool, opts Options) []Tool {
 	// One scrubber per server: its mask tokens are stable for the process
 	// (D-10-3), so the same address correlates across calls.
 	scrubber := redact.NewTextScrubber(opts.Profile, opts.Secrets...)
+	// The name set is built per request (D-10-9), never once here.
+	names := newRegistryNames(inventoryOrNil(opts), opts.Profile)
 	for i := range out {
 		if out[i].Name == "get_logs" {
-			out[i].bind = bindGetLogs(opts.Logs, opts.Supervisor, scrubber)
+			out[i].bind = bindGetLogs(opts.Logs, opts.Supervisor, scrubber, names)
 		}
 	}
 	return out
 }
 
 // bindGetLogs registers get_logs' typed handler. apps may be nil.
-func bindGetLogs(reader logs.LogReader, apps supervisorAppReader, scrubber *redact.TextScrubber) binder {
+func bindGetLogs(reader logs.LogReader, apps supervisorAppReader, scrubber *redact.TextScrubber, names *registryNames) binder {
 	return func(srv *sdkmcp.Server, def *sdkmcp.Tool) {
 		sdkmcp.AddTool(srv, def, func(ctx context.Context, _ *sdkmcp.CallToolRequest, in GetLogsInput) (*sdkmcp.CallToolResult, model.LogExtract, error) {
-			out, err := getLogs(ctx, reader, apps, scrubber, in)
+			out, err := getLogs(ctx, reader, apps, scrubber, names, in)
 			return nil, out, err
 		})
 	}
@@ -76,7 +79,7 @@ func bindGetLogs(reader logs.LogReader, apps supervisorAppReader, scrubber *reda
 // unreachable Supervisor answers Unsupported with a reason, never an empty
 // log (rule 7); an unknown App is ErrNotFound; a refusal by policy stays an
 // error. The three are different answers.
-func getLogs(ctx context.Context, reader logs.LogReader, apps supervisorAppReader, scrubber *redact.TextScrubber, in GetLogsInput) (model.LogExtract, error) {
+func getLogs(ctx context.Context, reader logs.LogReader, apps supervisorAppReader, scrubber *redact.TextScrubber, names *registryNames, in GetLogsInput) (model.LogExtract, error) {
 	source, err := validateLogInput(in)
 	if err != nil {
 		return model.LogExtract{}, fmt.Errorf("get_logs: %w", err)
@@ -108,7 +111,13 @@ func getLogs(ctx context.Context, reader logs.LogReader, apps supervisorAppReade
 		return model.LogExtract{}, fmt.Errorf("get_logs: %w", err)
 	}
 
-	out.UntrustedText, out.Scrubbed, out.Truncated = scrubLines(scrubber, res.Lines)
+	// Built after the read and before any line is kept: a registry that cannot
+	// be read fails the call with no text in the result (D-10-9).
+	classifier, err := names.classifier(ctx)
+	if err != nil {
+		return model.LogExtract{}, fmt.Errorf("get_logs: %w", err)
+	}
+	out.UntrustedText, out.Scrubbed, out.Truncated = scrubLines(scrubber, classifier, res.Lines)
 	out.Truncated = out.Truncated || res.Truncated
 	if capLogBytes(&out, maxResponseBytes(ctx)) {
 		out.Truncated = true
@@ -162,11 +171,11 @@ func unsupportedLog(out model.LogExtract, reason string) model.LogExtract {
 // and the counts add up across the extract. nil input stays an empty, non-nil
 // slice and the counts an empty map: "no lines" and "nothing scrubbed" are
 // answers, not missing fields.
-func scrubLines(s *redact.TextScrubber, lines []string) (clean []string, counts map[string]int, truncated bool) {
+func scrubLines(s *redact.TextScrubber, names *policy.TextClassifier, lines []string) (clean []string, counts map[string]int, truncated bool) {
 	clean = make([]string, 0, len(lines))
 	counts = map[string]int{}
 	for _, l := range lines {
-		text, report := s.Scrub(l, nil)
+		text, report := s.Scrub(l, names)
 		clean = append(clean, text)
 		truncated = truncated || report.Truncated
 		for cat, n := range report.Counts {
@@ -190,4 +199,13 @@ func capLogBytes(out *model.LogExtract, max int64) bool {
 		budget -= size
 	}
 	return false
+}
+
+// inventoryOrNil returns Options.Inventory as the name reader, keeping a nil
+// interface nil: a typed nil would pass the reader check and panic on use.
+func inventoryOrNil(opts Options) nameRegistryReader {
+	if opts.Inventory == nil {
+		return nil
+	}
+	return opts.Inventory
 }

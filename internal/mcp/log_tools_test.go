@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -55,12 +56,20 @@ func (f fakeAppLister) supervisorReader() *fakeSupervisorReader {
 
 const logToken = "tok-secret-value"
 
+// fakeInventoryNames lets a name registry stand in for Options.Inventory.
+type fakeInventoryNames struct{ fakeNameRegistry }
+
+func (*fakeInventoryNames) ConfigEntries(context.Context) ([]model.Integration, time.Time, error) {
+	return nil, time.Time{}, nil
+}
+
 func logOptions(reader *fakeLogReader, apps fakeAppLister, profile policy.Profile) Options {
 	opts := testOptions()
 	opts.Logs = reader
 	opts.Supervisor = apps.supervisorReader()
 	opts.Profile = profile
 	opts.Secrets = []string{logToken}
+	opts.Inventory = &fakeInventoryNames{fakeNameRegistry: fakeNameRegistry{}}
 	return opts
 }
 
@@ -143,7 +152,7 @@ func TestGetLogs_Validation_RefusedBeforeAnyRead(t *testing.T) {
 	}
 	for name, in := range cases {
 		reader := &fakeLogReader{}
-		_, err := getLogs(t.Context(), reader, fakeAppLister{slugs: []string{"core_mosquitto"}}, scrubFor(policy.Profile{}), in)
+		_, err := getLogs(t.Context(), reader, fakeAppLister{slugs: []string{"core_mosquitto"}}, scrubFor(policy.Profile{}), namesFor(policy.Profile{}), in)
 		if err == nil {
 			t.Errorf("%s: no error", name)
 		}
@@ -156,7 +165,7 @@ func TestGetLogs_Validation_RefusedBeforeAnyRead(t *testing.T) {
 func TestGetLogs_ValidInput_PassedToReader(t *testing.T) {
 	reader := &fakeLogReader{result: logs.Result{Lines: []string{"hello"}}}
 	apps := fakeAppLister{slugs: []string{"core_mosquitto"}}
-	out, err := getLogs(t.Context(), reader, apps, scrubFor(policy.Profile{}), GetLogsInput{Source: "app", App: "core_mosquitto", Lines: 40})
+	out, err := getLogs(t.Context(), reader, apps, scrubFor(policy.Profile{}), namesFor(policy.Profile{}), GetLogsInput{Source: "app", App: "core_mosquitto", Lines: 40})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +180,7 @@ func TestGetLogs_ValidInput_PassedToReader(t *testing.T) {
 // DoD (6): an App not in the installed set is not found, and never read.
 func TestGetLogs_UnknownSlug_NotFound_NotRead(t *testing.T) {
 	reader := &fakeLogReader{}
-	_, err := getLogs(t.Context(), reader, fakeAppLister{slugs: []string{"core_mosquitto"}}, scrubFor(policy.Profile{}),
+	_, err := getLogs(t.Context(), reader, fakeAppLister{slugs: []string{"core_mosquitto"}}, scrubFor(policy.Profile{}), namesFor(policy.Profile{}),
 		GetLogsInput{Source: "app", App: "not_installed"})
 	if !errors.Is(err, ha.ErrNotFound) {
 		t.Errorf("err = %v, want ErrNotFound", err)
@@ -186,13 +195,13 @@ func TestGetLogs_UnknownSlug_NotFound_NotRead(t *testing.T) {
 func TestGetLogs_SupervisorAbsent_Unsupported(t *testing.T) {
 	down := fmt.Errorf("%w: Supervisor unreachable", ha.ErrUpstreamUnavailable)
 
-	out, err := getLogs(t.Context(), &fakeLogReader{}, fakeAppLister{err: down}, scrubFor(policy.Profile{}),
+	out, err := getLogs(t.Context(), &fakeLogReader{}, fakeAppLister{err: down}, scrubFor(policy.Profile{}), namesFor(policy.Profile{}),
 		GetLogsInput{Source: "app", App: "core_mosquitto"})
 	if err != nil || !out.Unsupported || out.UnsupportedReason == "" {
 		t.Errorf("slug lookup: out = %+v err = %v, want unsupported with a reason", out, err)
 	}
 
-	out, err = getLogs(t.Context(), &fakeLogReader{err: down}, fakeAppLister{}, scrubFor(policy.Profile{}), GetLogsInput{Source: "core"})
+	out, err = getLogs(t.Context(), &fakeLogReader{err: down}, fakeAppLister{}, scrubFor(policy.Profile{}), namesFor(policy.Profile{}), GetLogsInput{Source: "core"})
 	if err != nil || !out.Unsupported || out.UnsupportedReason == "" {
 		t.Errorf("read: out = %+v err = %v, want unsupported with a reason", out, err)
 	}
@@ -204,7 +213,7 @@ func TestGetLogs_SupervisorAbsent_Unsupported(t *testing.T) {
 // A refusal by policy is not "absent" and not "cannot check": it stays an error.
 func TestGetLogs_PolicyDenied_StaysDistinct(t *testing.T) {
 	denied := fmt.Errorf("%w: role", ha.ErrPolicyDenied)
-	_, err := getLogs(t.Context(), &fakeLogReader{err: denied}, fakeAppLister{}, scrubFor(policy.Profile{}), GetLogsInput{Source: "host"})
+	_, err := getLogs(t.Context(), &fakeLogReader{err: denied}, fakeAppLister{}, scrubFor(policy.Profile{}), namesFor(policy.Profile{}), GetLogsInput{Source: "host"})
 	if !errors.Is(err, ha.ErrPolicyDenied) {
 		t.Errorf("err = %v, want ErrPolicyDenied", err)
 	}
@@ -221,7 +230,7 @@ func TestGetLogs_ByteCap_Truncates(t *testing.T) {
 		lines[i] = long
 	}
 	reader := &fakeLogReader{result: logs.Result{Lines: lines}}
-	out, err := getLogs(t.Context(), reader, fakeAppLister{}, scrubFor(policy.Profile{}), GetLogsInput{Source: "core"})
+	out, err := getLogs(t.Context(), reader, fakeAppLister{}, scrubFor(policy.Profile{}), namesFor(policy.Profile{}), GetLogsInput{Source: "core"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +239,7 @@ func TestGetLogs_ByteCap_Truncates(t *testing.T) {
 	}
 
 	reader = &fakeLogReader{result: logs.Result{Lines: []string{"a"}, Truncated: true}}
-	out, _ = getLogs(t.Context(), reader, fakeAppLister{}, scrubFor(policy.Profile{}), GetLogsInput{Source: "core"})
+	out, _ = getLogs(t.Context(), reader, fakeAppLister{}, scrubFor(policy.Profile{}), namesFor(policy.Profile{}), GetLogsInput{Source: "core"})
 	if !out.Truncated {
 		t.Error("the reader's Truncated was dropped")
 	}
@@ -300,4 +309,66 @@ func TestGetLogs_Provenance(t *testing.T) {
 	}
 }
 
+// namesFor is an empty-registry name builder under profile p.
+func namesFor(p policy.Profile) *registryNames {
+	return newRegistryNames(&fakeNameRegistry{}, p)
+}
+
 func scrubFor(p policy.Profile) *redact.TextScrubber { return redact.NewTextScrubber(p, logToken) }
+
+// P10-13 DoD (1, 3, 6): through the real server, a name from each registry
+// kind is tokenized under mask and deny and untouched under allow with no
+// registry read; a failing registry fails the call with no text; a
+// one-character secret is still stripped.
+func TestGetLogs_RegistryNames_PerProfile_EndToEnd(t *testing.T) {
+	line := "Reading Lamp in Winter Garden near Hallway Hub seen by Alexandra Quill"
+	names := []string{"Reading Lamp", "Winter Garden", "Hallway Hub", "Alexandra Quill"}
+	for _, h := range []policy.Handling{policy.HandlingAllow, policy.HandlingMask, policy.HandlingDeny} {
+		inv := &fakeInventoryNames{fakeNameRegistry: *fullRegistry()}
+		opts := logOptions(&fakeLogReader{result: logs.Result{Lines: []string{line}}}, fakeAppLister{}, policy.Profile{Private: h})
+		opts.Inventory = inv
+		_, raw, err := callLogs(t, opts, map[string]any{"source": "core"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range names {
+			if has := strings.Contains(raw, n); has != (h == policy.HandlingAllow) {
+				t.Errorf("%v: %q present = %v: %s", h, n, has, raw)
+			}
+		}
+		if h == policy.HandlingAllow && inv.calls != 0 {
+			t.Errorf("allow read the registry %d times", inv.calls)
+		}
+	}
+}
+
+func TestGetLogs_RegistryFails_NoTextReturned(t *testing.T) {
+	reader := &fakeLogReader{result: logs.Result{Lines: []string{"Alexandra Quill logged in"}}}
+	opts := logOptions(reader, fakeAppLister{}, policy.Profile{Private: policy.HandlingDeny})
+	reg := fullRegistry()
+	reg.err = errors.New("registry down")
+	opts.Inventory = &fakeInventoryNames{fakeNameRegistry: *reg}
+	out, raw, err := callLogs(t, opts, map[string]any{"source": "core"})
+	if err == nil {
+		t.Fatalf("a failed registry returned a result: %s", raw)
+	}
+	if len(out.UntrustedText) != 0 || strings.Contains(err.Error(), "Alexandra") {
+		t.Errorf("text escaped a failed registry: %v / %v", out, err)
+	}
+	_, err = getLogs(t.Context(), reader, fakeAppLister{}, scrubFor(policy.Profile{}), newRegistryNames(reg, policy.Profile{}), GetLogsInput{Source: "core"})
+	if !errors.Is(err, ha.ErrUpstreamUnavailable) {
+		t.Errorf("err = %v, want ErrUpstreamUnavailable", err)
+	}
+}
+
+func TestGetLogs_OneCharacterSecret_StillStripped(t *testing.T) {
+	scrubber := redact.NewTextScrubber(policy.Profile{}, "Z")
+	reader := &fakeLogReader{result: logs.Result{Lines: []string{"key Z end"}}}
+	out, err := getLogs(t.Context(), reader, fakeAppLister{}, scrubber, namesFor(policy.Profile{}), GetLogsInput{Source: "core"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.UntrustedText[0], "Z") {
+		t.Errorf("one-character secret survived: %q", out.UntrustedText[0])
+	}
+}

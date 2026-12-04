@@ -546,7 +546,7 @@ row and the README list with it, as Phase 09 did.
   ids withheld. Caps and budget classes cite it. All three tools return non-empty
   evidence under `allow` and the masked form under `deny`. `make check` green.
 
-- [ ] **`P10-13` · Registry name set for the text scrubber** (D-10-7, D-10-9) — F-63, F-61
+- [x] **`P10-13` · Registry name set for the text scrubber** (D-10-7, D-10-9) — F-63, F-61
   New `internal/mcp/names.go` builds the set (D-10-9). `policy.NewTextClassifier` gains the
   floor. `get_logs` builds a classifier per request and passes it to `Scrub`, and its
   description now states plainly that registry-known names are masked under `mask`/`deny`.

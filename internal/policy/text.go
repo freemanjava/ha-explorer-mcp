@@ -199,12 +199,14 @@ type TextClassifier struct {
 
 // NewTextClassifier builds a classifier for this name set. Names are matched
 // case-insensitively and only as whole words, so "Hall" does not match inside
-// "Hallway". Blank names are dropped: an empty name would match everywhere.
+// "Hallway". Blank names are dropped: an empty name would match everywhere. So
+// is a floor of names that would mask ordinary text (see nameBelowFloor,
+// D-10-9). Secrets get no floor; they are matched elsewhere (rule 4).
 func NewTextClassifier(names []string) *TextClassifier {
 	c := &TextClassifier{byFirst: map[rune][]int{}, names: map[string]struct{}{}}
 	for _, n := range names {
 		n = strings.TrimSpace(strings.ToValidUTF8(n, "�"))
-		if n == "" {
+		if nameBelowFloor(n) {
 			continue
 		}
 		first, _ := utf8.DecodeRuneInString(n)
@@ -218,6 +220,17 @@ func NewTextClassifier(names []string) *TextClassifier {
 		slices.SortFunc(c.byFirst[key], func(a, b int) int { return b - a })
 	}
 	return c
+}
+
+// nameBelowFloor reports a name too trivial to mask (D-10-9): empty, one rune,
+// or without a single letter ("1", "12", "#3"). Masking those would turn
+// "retry 1 of 3" into noise. Two-rune names stay: masking "TV" costs a little
+// readability, while missing a two-character personal name is a leak.
+func nameBelowFloor(n string) bool {
+	if utf8.RuneCountInString(n) < 2 {
+		return true
+	}
+	return !strings.ContainsFunc(n, unicode.IsLetter)
 }
 
 // Classify returns every sensitive substring of s, overlaps included: choosing
