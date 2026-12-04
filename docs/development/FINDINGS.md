@@ -1349,7 +1349,7 @@ is a change to D-05-3 and wants its own decision.
 **What:** `INSTALL.md` §5 tells the owner to give the App a read-only Mosquitto login with `topic read zigbee2mqtt/#`. For the `P10-12` Pi run the owner chose (2026-12-04) to create the login **without** the ACL: an `acl_file` on the Mosquitto App may deny every client not listed in it, which could cut off Home Assistant and Zigbee2MQTT. How the Mosquitto App combines its own ACL with a custom one was not verified.
 **Impact:** during the run the login has the broker's default rights, so read-only rests on the binary alone (no PUBLISH encoder, D-10-4), not on a second layer. Defence in depth is missing until the ACL lands.
 **Triage:** `queue-next`
-**Outcome:** the owner asked for a separate task: observe how the Mosquitto App applies a custom ACL (`verify`), then add it and update `INSTALL.md` §5 if the steps differ. Planned 2026-12-04: `P10-21` (verify, source and Pi), `P10-22` (§5 as observed), `P10-23` (observed in place). Closes when `P10-23` closes.
+**Outcome:** the owner asked for a separate task: observe how the Mosquitto App applies a custom ACL (`verify`), then add it and update `INSTALL.md` §5 if the steps differ. Planned 2026-12-04: `P10-21` (verify, source and Pi), `P10-22` (§5 as observed), `P10-23` (observed in place). `P10-21` closed 2026-12-04: observed that the custom ACL is inert on App 7.1.3 (note `docs/research/2026-12-04-mosquitto-acl.md`). Owner chose to accept binary-only read-only (D-10-13): `P10-22` corrects `INSTALL.md` §5, `P10-23` observes.
 
 ### F-67 · `get_mqtt_messages` live window can exceed the call's own deadline · 2026-12-04
 **Kind:** `defect`
