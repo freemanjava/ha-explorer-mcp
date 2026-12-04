@@ -755,7 +755,7 @@ row and the README list with it, as Phase 09 did.
 
   `make check` green.
 
-- [ ] **`P10-19` · Verify the `custom:button-card` shapes behind `entities: null`** — F-68
+- [x] **`P10-19` · Verify the `custom:button-card` shapes behind `entities: null`** — F-68
   Evidence only, no code. It needs the owner at the Pi; do it in the same sitting as
   `P10-21`. Take the shape from two places. First, button-card's own docs, pinned to the
   installed version: which keys can name an entity (`entity`, `template` resolving through
@@ -764,11 +764,12 @@ row and the README list with it, as Phase 09 did.
   configuration editor, opened by the owner. Count the button-cards that map to
   `entities: null` by class: no entity at all · `entity` as a JavaScript template · entity
   inherited from a `template` · entity inside `variables` or `custom_fields` · other.
+  **Done 2026-12-04:** `docs/research/2026-12-04-button-card-shapes.md`.
   **DoD:** `docs/research/2026-12-xx-button-card-shapes.md` gives the classes with counts
   and one synthetic example of each. No real id or name is in it. Each class is marked
   observed, or documented only.
 
-- [ ] **`P10-20` · Lovelace mapper: resolvable button-card entities, and "could not map" told apart from "none"** `blocked:P10-19` — F-68
+- [ ] **`P10-20` · Lovelace mapper: resolvable button-card entities, and "could not map" told apart from "none"** `needs-plan` — F-68, F-74, F-75
   The change goes in `internal/ha/lovelace/map.go` (`walker.card`, `walker.entity`). That is
   where card keys are interpreted (D-10-6), and the change is additive only. The model gains
   one field in `internal/model/dashboard.go`: a per-card marker that an entity key was

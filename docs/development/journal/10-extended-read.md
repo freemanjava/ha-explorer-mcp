@@ -101,3 +101,8 @@ D-10-12 recorded: widen to `/` names under four rules (list membership, grammar,
 `mqtt.ValidateDeviceName` (grammar, reserved levels) called by the tool and by `deviceSubscriptions`; rule 4 overlap in `deviceListed`; each refusal has its own reason with the rename hint, none echoes the name.
 **Surprise:** a "reason never echoes the name" assertion fails for names like `bridge` or `#`, because the reason legitimately quotes the rule; the check uses a distinctive name instead.
 **Left open:** code was written before its tests this cycle (tests added and green before closing).
+
+### 2026-12-04 · P10-19
+Note `docs/research/2026-12-04-button-card-shapes.md`: button-card 4.1.2; the default dashboard is YAML mode, read by masked `grep` in the Terminal App; 38 cards = 32 plain `entity`, 3 `triggers_update` only, 1 `states['…']` in `variables` only, 2 naming nothing; 0 template-inherited.
+**Surprise:** F-68's premise (entity inherited from a template) is not what the owner's dashboard shows, and the UI-mode "Home" dashboard has no button-card at all; 33 more cards sit in popups under `tap_action`.
+**Left open:** `P10-20` must be re-planned (F-74, F-75); `settings`, `tilt` and `extra_styles` templates unread.
