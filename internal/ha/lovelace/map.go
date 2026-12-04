@@ -146,7 +146,7 @@ func (w *walker) view(m map[string]any) model.DashboardView {
 		case "sections":
 			view.Cards = append(view.Cards, w.sections(m[k])...)
 		default:
-			w.scan(k, m[k], 0)
+			w.scan(nil, k, m[k], 0)
 		}
 	}
 	return view
@@ -172,7 +172,7 @@ func (w *walker) sections(v any) []model.DashboardCard {
 				out = append(out, w.cards(m[k], 1)...)
 				continue
 			}
-			w.scan(k, m[k], 0)
+			w.scan(nil, k, m[k], 0)
 		}
 	}
 	return out
@@ -203,20 +203,21 @@ func (w *walker) cards(v any, depth int) []model.DashboardCard {
 func (w *walker) card(m map[string]any, depth int) model.DashboardCard {
 	w.d.CardCount++
 	var card model.DashboardCard
+	sc := &cardScope{card: &card, depth: depth}
 	for _, k := range sortedKeys(m) {
-		switch k {
-		case "type":
+		switch {
+		case k == "type":
 			card.Type = w.token(m[k])
-		case "entity":
-			w.entity(&card, k, m[k])
-		case "entities":
-			w.entityList(&card, m[k])
-		case "cards":
+		case k == "entities":
+			w.entityList(sc, m[k])
+		case entityKeys[k]:
+			w.entityValue(sc, k, m[k])
+		case k == "cards":
 			card.Children = append(card.Children, w.cards(m[k], depth+1)...)
-		case "card":
+		case k == "card":
 			card.Children = append(card.Children, w.cards([]any{m[k]}, depth+1)...)
 		default:
-			w.scan(k, m[k], 0)
+			w.scan(sc, k, m[k], 0)
 		}
 	}
 	return card
@@ -234,23 +235,37 @@ func (w *walker) token(v any) string {
 	return ""
 }
 
-func (w *walker) entity(card *model.DashboardCard, key string, v any) {
+// entity keeps one id under the grammar; any other string is routed as text.
+func (w *walker) entity(sc *cardScope, key string, v any) {
 	s, ok := v.(string)
 	switch {
 	case !ok:
 		w.d.Withheld++
 	case entityIDPattern.MatchString(s):
-		if len(card.Entities) >= maxEntitiesPerCard {
+		if len(sc.card.Entities) >= maxEntitiesPerCard {
 			w.d.Truncated = true
 			return
 		}
-		card.Entities = append(card.Entities, model.EntityID(s))
+		sc.card.Entities = append(sc.card.Entities, model.EntityID(s))
 	default:
 		w.text(key, s)
 	}
 }
 
-func (w *walker) entityList(card *model.DashboardCard, v any) {
+// entityValue reads a key that names one entity or a list of them
+// (D-10-14 rule 1). A list item that is not a string is counted, not read.
+func (w *walker) entityValue(sc *cardScope, key string, v any) {
+	list, ok := v.([]any)
+	if !ok {
+		w.entity(sc, key, v)
+		return
+	}
+	for _, item := range list {
+		w.entity(sc, key, item)
+	}
+}
+
+func (w *walker) entityList(sc *cardScope, v any) {
 	list, ok := v.([]any)
 	if !ok {
 		w.partial("entities is not a list")
@@ -259,14 +274,14 @@ func (w *walker) entityList(card *model.DashboardCard, v any) {
 	for _, item := range list {
 		switch e := item.(type) {
 		case string:
-			w.entity(card, "entities", e)
+			w.entity(sc, "entities", e)
 		case map[string]any:
 			for _, k := range sortedKeys(e) {
 				if k == "entity" {
-					w.entity(card, k, e[k])
+					w.entity(sc, k, e[k])
 					continue
 				}
-				w.scan(k, e[k], 0)
+				w.scan(sc, k, e[k], 0)
 			}
 		default:
 			w.d.Withheld++
@@ -274,10 +289,24 @@ func (w *walker) entityList(card *model.DashboardCard, v any) {
 	}
 }
 
+// cardScope is the card a scan runs for: ids found under it go to its
+// Entities and cards found under it become its Children (D-10-14 rules 1-2).
+// A nil scope is a view or section scan, which reads neither.
+type cardScope struct {
+	card  *model.DashboardCard
+	depth int
+}
+
+// entityKeys are the keys that name entities wherever they appear in a card.
+// "entities" is handled apart: its rows are objects too.
+var entityKeys = map[string]bool{"entity": true, "entity_id": true, "triggers_update": true}
+
 // scan walks a key this mapper does not interpret and routes every string in
 // it: a template is kept, any other string is counted. Numbers and booleans
-// are neither free text nor a template and are ignored.
-func (w *walker) scan(key string, v any, depth int) {
+// are neither free text nor a template and are ignored. Under a card it also
+// reads entity keys and nested cards at any depth, so popups and plugin
+// fields are found without naming any plugin.
+func (w *walker) scan(sc *cardScope, key string, v any, depth int) {
 	if depth > maxScanDepth {
 		w.d.Truncated = true
 		return
@@ -287,13 +316,39 @@ func (w *walker) scan(key string, v any, depth int) {
 		w.text(key, x)
 	case []any:
 		for _, item := range x {
-			w.scan(key, item, depth+1)
+			w.scan(sc, key, item, depth+1)
 		}
 	case map[string]any:
 		for _, k := range sortedKeys(x) {
-			w.scan(k, x[k], depth+1)
+			w.scanMember(sc, k, x[k], depth)
 		}
 	}
+}
+
+func (w *walker) scanMember(sc *cardScope, k string, v any, depth int) {
+	if sc != nil {
+		switch {
+		case k == "entities":
+			if _, ok := v.([]any); ok {
+				w.entityList(sc, v)
+				return
+			}
+		case entityKeys[k]:
+			w.entityValue(sc, k, v)
+			return
+		case k == "card":
+			if _, ok := v.(map[string]any); ok {
+				sc.card.Children = append(sc.card.Children, w.cards([]any{v}, sc.depth+1)...)
+				return
+			}
+		case k == "cards":
+			if _, ok := v.([]any); ok {
+				sc.card.Children = append(sc.card.Children, w.cards(v, sc.depth+1)...)
+				return
+			}
+		}
+	}
+	w.scan(sc, k, v, depth+1)
 }
 
 // text routes one string: a Jinja template to Templates (capped), anything

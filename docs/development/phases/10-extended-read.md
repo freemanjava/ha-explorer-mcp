@@ -816,7 +816,7 @@ row and the README list with it, as Phase 09 did.
   and one synthetic example of each. No real id or name is in it. Each class is marked
   observed, or documented only.
 
-- [ ] **`P10-20` · Lovelace mapper: entities wherever a card names one, popups as children** (D-10-14 rules 1–2) — F-74, F-75
+- [x] **`P10-20` · Lovelace mapper: entities wherever a card names one, popups as children** (D-10-14 rules 1–2) — F-74, F-75
   Re-planned 2026-12-04. The draft resolved template-inherited entities, a class that `P10-19` observed zero
   times (F-75); that draft is superseded and not to be built. The home is `internal/ha/lovelace/map.go`.
   `walker.scan` learns which card it is scanning for when it is called from `walker.card`. Under that card it
@@ -846,7 +846,7 @@ row and the README list with it, as Phase 09 did.
 
   `make check` green.
 
-- [ ] **`P10-24` · Lovelace: "could not map" told apart from "none"** (D-10-14 rules 3–5) `blocked:P10-20` — F-68, F-76
+- [ ] **`P10-24` · Lovelace: "could not map" told apart from "none"** (D-10-14 rules 3–5) — F-68, F-76
   The home is `internal/ha/lovelace/map.go` (`walker.card`, `walker.text`) and `internal/model/dashboard.go`.
   `DashboardCard` gains `Unresolved []string`, and `Dashboard` gains `UnresolvedCards int`. The vocabulary
   (`javascript`, `jinja`, `template_ref`) is a set of named constants in `model`. `walker.text` recognises a
@@ -904,7 +904,7 @@ row and the README list with it, as Phase 09 did.
   **DoD:** `grep -n -i 'acl' docs/INSTALL.md` finds only the honest statement; the test of `P10-10` #4 (if it asserts the
   ACL text) is adjusted to the new wording. `make check` green.
 
-- [ ] **`P10-23` · Observe on the Pi and set the version** `live-verify` `blocked:P10-20,P10-22,P10-24`
+- [ ] **`P10-23` · Observe on the Pi and set the version** `live-verify` `blocked:P10-22,P10-24`
   Deploy the build. Record:
   - what `get_mqtt_messages` answers for the device whose name has `/`, as D-10-12 says it
     should;
