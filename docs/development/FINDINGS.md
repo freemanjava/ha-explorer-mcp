@@ -1399,3 +1399,17 @@ is a change to D-05-3 and wants its own decision.
 **Impact:** misattributed, already-scrubbed traffic from under `<base>/`, needing a group named after a leading part of a device name. No write, nothing read outside the ACL. Closing it needs a fourth filter (`<base>/bridge/groups`) and a new review.
 **Triage:** `defer`
 **Outcome:** accepted residual in D-10-12 (`P10-17`). Re-triage if a misattributed read is observed, or if `bridge/groups` enters the filter set for another reason.
+
+### F-74 · The dashboard mapper does not walk `tap_action`, so popup cards are never mapped · 2026-12-04
+**Kind:** `scope`
+**What:** `internal/ha/lovelace/map.go` reads only `entity`, `entities`, `card` and `cards`. On the Pi's YAML-mode default dashboard, 33 `custom:button-card` lines sit in 16 popup files loaded with `!include` under `tap_action` (`docs/research/2026-12-04-button-card-shapes.md`). Whether Core's WebSocket config carries them expanded was inferred, not observed.
+**Impact:** entities named only inside popups are invisible to `get_dashboard`, which is its stated purpose; no marker says so.
+**Triage:** `queue-next`
+**Outcome:** to be settled by the re-plan of `P10-20` (F-75).
+
+### F-75 · `P10-20`'s draft DoD targets a class the owner's dashboard does not have · 2026-12-04
+**Kind:** `inconsistency`
+**What:** `P10-19` observed 0 cards inheriting an entity from a template. The six cards without `entity` name entities in `triggers_update` (3), in `states['…']` literals inside `variables` (1), or none (2). `P10-20` item 1 resolves template-inherited entities and says to stop when the note shows an uncovered class.
+**Impact:** building `P10-20` as drafted changes nothing on the install that raised F-68.
+**Triage:** `queue-next`
+**Outcome:** `plan` re-writes `P10-20` (with F-74) before it is worked; `P10-23` closes F-68, F-74 and F-75.
