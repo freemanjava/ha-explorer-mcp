@@ -141,11 +141,9 @@ func (p *dashboardPrivacy) cards(in []model.DashboardCard) []model.DashboardCard
 }
 
 // entities masks a PRIVATE entity id under deny (D-09-4): the card and its
-// type stay, only the id is withheld, and IdsWithheld counts it.
+// type stay, only the id is withheld, and IdsWithheld counts it. A card that
+// names none gets [], never null (D-10-14 rule 5).
 func (p *dashboardPrivacy) entities(in []model.EntityID) []model.EntityID {
-	if in == nil {
-		return nil
-	}
 	out := make([]model.EntityID, len(in))
 	for i, id := range in {
 		out[i] = id

@@ -310,3 +310,67 @@ func TestGetDashboard_DenyProfile_MasksPrivateIDOnlyInPopup(t *testing.T) {
 		t.Errorf("ordinary id lost: %s", raw)
 	}
 }
+
+// P10-24 #1: a card that names no entity and carries no marker serializes
+// "Entities":[] and no Unresolved, under every profile: "none" is never null.
+func TestGetDashboard_CardWithoutEntities_EmptyListUnderEveryProfile(t *testing.T) {
+	for name, profile := range map[string]policy.Profile{
+		"allow": {Private: policy.HandlingAllow},
+		"mask":  {Private: policy.HandlingMask},
+		"deny":  {Private: policy.HandlingDeny},
+	} {
+		reader := &fakeDashboardReader{dashboard: model.Dashboard{
+			Views: []model.DashboardView{{Path: "home", Cards: []model.DashboardCard{
+				{Type: "button", Children: []model.DashboardCard{{Type: "tile"}}},
+			}}},
+			CardCount: 2,
+		}}
+		_, raw, err := callDashboard(t, dashboardOptions(reader, profile), nil)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if strings.Count(raw, `"Entities":[]`) != 2 || strings.Contains(raw, `"Entities":null`) {
+			t.Errorf("%s: Entities is not []: %s", name, raw)
+		}
+		if strings.Contains(raw, `"Unresolved"`) {
+			t.Errorf("%s: unmarked card carries a marker: %s", name, raw)
+		}
+	}
+}
+
+// P10-24 #2, #3: the marker is a mapper constant, so it ships under every
+// profile, while the template text it points to follows D-09-6.
+func TestGetDashboard_Unresolved_ShipsUnderEveryProfile_TemplateTextOnlyUnderAllow(t *testing.T) {
+	const js = "[[[ return states['a.x'].state ]]]"
+	for name, tc := range map[string]struct {
+		profile   policy.Profile
+		wantText  bool
+		wantCount int
+	}{
+		"allow": {policy.Profile{Private: policy.HandlingAllow}, true, 0},
+		"mask":  {policy.Profile{Private: policy.HandlingMask}, false, 1},
+		"deny":  {policy.Profile{Private: policy.HandlingDeny}, false, 1},
+	} {
+		reader := &fakeDashboardReader{dashboard: model.Dashboard{
+			Views: []model.DashboardView{{Path: "home", Cards: []model.DashboardCard{
+				{Type: "custom:button-card", Unresolved: []string{model.UnresolvedJavaScript, model.UnresolvedTemplateRef}},
+			}}},
+			Templates:       []model.Template{{Key: "v", Text: js}},
+			CardCount:       1,
+			UnresolvedCards: 1,
+		}}
+		out, raw, err := callDashboard(t, dashboardOptions(reader, tc.profile), nil)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !strings.Contains(raw, `"Unresolved":["javascript","template_ref"]`) || out.UnresolvedCards != 1 {
+			t.Errorf("%s: marker lost: %s", name, raw)
+		}
+		if got := strings.Contains(raw, "return states"); got != tc.wantText {
+			t.Errorf("%s: template text present = %v, want %v", name, got, tc.wantText)
+		}
+		if out.TemplatesWithheld != tc.wantCount {
+			t.Errorf("%s: TemplatesWithheld = %d, want %d", name, out.TemplatesWithheld, tc.wantCount)
+		}
+	}
+}

@@ -42,8 +42,11 @@ type Dashboard struct {
 
 	// CardCount counts every card mapped, nested ones included.
 	CardCount int
-	Withheld  int
-	Truncated bool
+	// UnresolvedCards counts the cards that carry an Unresolved marker,
+	// nested ones included (D-10-14 rule 3).
+	UnresolvedCards int
+	Withheld        int
+	Truncated       bool
 
 	IdsWithheld       int
 	TemplatesWithheld int
@@ -70,12 +73,31 @@ type DashboardView struct {
 // DashboardCard is one card. Type is a built-in type or "custom:<token>": the
 // token names a plugin the owner installed, which is a fact about the
 // installation, not text a card author wrote. Entities are ids matched by
-// the entity-id grammar; Children are stack and grid members.
+// the entity-id grammar; Children are stack, grid and popup members.
+//
+// Unresolved says why Entities may be incomplete: the card holds something the
+// mapper does not evaluate, so it may name entities that are not listed. Empty
+// means nothing of the kind was found, not that the card names every entity it
+// uses. Entities is "none" when empty and never absent (rule 7).
 type DashboardCard struct {
-	Type     string
-	Entities []EntityID
-	Children []DashboardCard
+	Type       string
+	Entities   []EntityID
+	Unresolved []string `json:",omitempty"`
+	Children   []DashboardCard
 }
+
+// The Unresolved vocabulary (D-10-14 rule 3). The mapper writes these, never
+// HA, so a marker is safe under every privacy profile. Sorted order is the
+// order here.
+const (
+	// UnresolvedJavaScript: a [[[ ... ]]] string sits in the card's own keys.
+	UnresolvedJavaScript = "javascript"
+	// UnresolvedJinja: a {{ }} or {% %} string sits in the card's own keys.
+	UnresolvedJinja = "jinja"
+	// UnresolvedTemplateRef: a template key names a library entry the mapper
+	// does not read.
+	UnresolvedTemplateRef = "template_ref"
+)
 
 // DashboardResource is one registered frontend resource. URL has lost its
 // userinfo, query and fragment (P10-04 #3), so a token in a resource URL

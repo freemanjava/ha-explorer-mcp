@@ -3,7 +3,7 @@
 <!-- BOUNDED FILE — rewritten in place, never appended to. Keep under ~100 lines.
      Anything that grows goes to journal/. This file is read by every session. -->
 
-**▶ Active:** `P10-24` · Lovelace: `Unresolved` marker, `[[[ ]]]` as template, `Entities: []` (D-10-14 rules 3–5) — phase file `docs/development/phases/10-extended-read.md` · default model (Sonnet 5.5) · no flags.
+**▶ Active:** `P10-22` · `INSTALL.md` §5: no ACL, and why (D-10-13, F-66) — phase file `docs/development/phases/10-extended-read.md` · default model (Sonnet 5.5) · no flags.
 **Models:** default **Sonnet 5.5** (`claude-sonnet-5-5`) · stronger **Opus 5.5** (`claude-opus-5-5`), for 🧠 boxes and `plan` sessions. Owner, 2026-12-04 (F-64).
 v1.0 is cut in the tree; the owner tags `v1.0.0` and pushes. v1.1 is set to `1.1.0` in the tree: the owner merges, tags `v1.1.0` and pushes, which rebuilds the final image. v1.2 is set to `1.2.0` in the tree (`P10-12`): the owner reviews, merges, tags `v1.2.0` and pushes.
 
@@ -21,9 +21,8 @@ cycle. Remove a row when its task closes.
 
 | # | id | task | phase | model | flags |
 |--:|----|------|-------|-------|-------|
-| 1 | `P10-24` | Lovelace: `Unresolved` marker, `[[[ ]]]` as template, `Entities: []` (D-10-14 rules 3–5) | 10 | Sonnet 5.5 | — |
-| 2 | `P10-22` | `INSTALL.md` §5: no ACL, and why (D-10-13, F-66) | 10 | Sonnet 5.5 | — |
-| 3 | `P10-23` | Observe on the Pi and set the version | 10 | Sonnet 5.5 | `live-verify` `blocked:P10-22,P10-24` |
+| 1 | `P10-22` | `INSTALL.md` §5: no ACL, and why (D-10-13, F-66) | 10 | Sonnet 5.5 | — |
+| 2 | `P10-23` | Observe on the Pi and set the version | 10 | Sonnet 5.5 | `live-verify` `blocked:P10-22` |
 
 **Ordering rationale (2026-12-04, `plan` for F-74/F-75).** D-10-14 replaced `P10-20`'s draft: `P10-19` observed no template-inherited
 entities. `P10-20` comes before `P10-24` because the marker is computed over the keys `P10-20` teaches the walker to
@@ -93,7 +92,7 @@ done
 | 07 | Controlled Change (Admin) — gated | 0 / 1 |
 | 08 | v1.0 Release | 39 / 39 |
 | 09 | Automation Logic & Trace Steps | 15 / 15 |
-| 10 | Extended Read (Dashboards, Logs, MQTT) — gate opened | 35 / 38 |
+| 10 | Extended Read (Dashboards, Logs, MQTT) — gate opened | 36 / 38 |
 
 Counts include each phase's decision entries, which are boxes too. Phase 08's
 ticks are D-08-1…D-08-20, P8-01, P8-02, P8-03, P8-04, P8-05, P8-07, P8-08, P8-09, P8-10, P8-11, P8-12, P8-13, P8-14, P8-15, P8-16, P8-17, P8-18, P8-06 and P8-19.
@@ -105,7 +104,7 @@ explicit owner decision plus a fresh security review, and need v1 usage data. Ph
 Phase 10 (extended read, F-58) widens the read surface: the owner answered D-10-1…D-10-3 on 2026-12-03; the
 security review half of its gate closed with `P10-01` (ADR-014, §4 T11–T16); code lands only within its allow/deny table.
 
-Last refreshed: 2026-12-04 (`P10-20`)
+Last refreshed: 2026-12-04 (`P10-24`)
 
 ## Open findings
 
@@ -113,7 +112,7 @@ Last refreshed: 2026-12-04 (`P10-20`)
      grep -c '^\*\*Triage:\*\* `queue-next`' docs/development/FINDINGS.md  (etc.)
      This block exists so captured work cannot quietly rot: every session sees it. -->
 
-`blocks-active` 0 · `queue-next` 6 · `defer` 14 · `unknown` 0 (open)
+`blocks-active` 0 · `queue-next` 5 · `defer` 14 · `unknown` 0 (open)
 
 > Any `blocks-active` is stop-work. If `queue-next` is non-zero and the queue
 > above has fewer than 3 rows, drain it with `devflow plan` before continuing —
@@ -122,7 +121,7 @@ Last refreshed: 2026-12-04 (`P10-20`)
 > An open `unknown` outranks the queue: it is an assumption the plan already
 > rests on. Run `devflow verify` before building further on it.
 
-**F-65** closed `done` by `P10-15` (2026-12-04). **F-64** closed `done` by `plan` (2026-12-04): models named above. **F-63** and **F-61** closed `done` by `P10-13` (2026-12-04). **F-60** closed `done` by `verify` (2026-12-04): `url_path` selects a dashboard. **F-59** closed `done` by `P10-14` (D-10-10); GitHub's email push block stays the owner's action. **F-58** closed `done` by `P10-12` (2026-12-04). **F-67** closed `done` by `P10-12` (D-10-11). `queue-next`, all planned 2026-12-04: **F-66** (broker ACL → `P10-21`, `P10-22`), **F-68** (`custom:button-card` `entities: null` → `P10-19` done, `P10-20`, `P10-24`), **F-74** (popups under `tap_action` not mapped) and **F-75** (`P10-20`'s draft misses the observed classes), both → `P10-20`/`P10-24` (D-10-14), **F-76** (`[[[ ]]]` counted as text against D-10-6 → `P10-24`), **F-69** (names with `/` → `P10-16`…`P10-18`); each closes with `P10-23`, except F-76, which closes with `P10-24`. **F-53** closed `done` by `P9-05`. **F-57** closed `done` by `P9-06`. **F-56** closed `done` by `P9-08`. **F-55** closed `done` by `P9-07` (D-09-7). **F-54** closed `done` by `verify` (2026-10-05): every other path shape matches Core 2026.9.4. **F-51** closed `done` by `P8-19`. No `blocks-active` (**F-45** closed `done` by `P8-13`, 2026-10-04). **F-46** closed `done` by `P8-16`. **F-47** closed `done` by `P8-17`. **F-50** closed `done` by `P8-18`; **F-49** closed `done` by `P8-14`. Fourteen `defer`s: **F-77** (named YAML-mode dashboards refused while the default is served), **F-78** (view badges' entities not read), **F-73** (a Zigbee2MQTT group named after a leading part of a device name; D-10-12's accepted residual), **F-70** (`linkquality` masked as a registry name), **F-71** (log time without zone), **F-72** (audit parameters in clear), **F-62** (`::` forms masked as IPv6; re-triaged at `P10-12`, stays), **F-52** (no LICENSE; owner deferred 2026-10-04), **F-32** (D-05-7's
+**F-76** closed `done` by `P10-24` (2026-12-04). **F-65** closed `done` by `P10-15` (2026-12-04). **F-64** closed `done` by `plan` (2026-12-04): models named above. **F-63** and **F-61** closed `done` by `P10-13` (2026-12-04). **F-60** closed `done` by `verify` (2026-12-04): `url_path` selects a dashboard. **F-59** closed `done` by `P10-14` (D-10-10); GitHub's email push block stays the owner's action. **F-58** closed `done` by `P10-12` (2026-12-04). **F-67** closed `done` by `P10-12` (D-10-11). `queue-next`, all planned 2026-12-04: **F-66** (broker ACL → `P10-21`, `P10-22`), **F-68** (`custom:button-card` `entities: null` → `P10-19` done, `P10-20`, `P10-24`), **F-74** (popups under `tap_action` not mapped) and **F-75** (`P10-20`'s draft misses the observed classes), both → `P10-20`/`P10-24` (D-10-14), **F-69** (names with `/` → `P10-16`…`P10-18`); each closes with `P10-23`. **F-53** closed `done` by `P9-05`. **F-57** closed `done` by `P9-06`. **F-56** closed `done` by `P9-08`. **F-55** closed `done` by `P9-07` (D-09-7). **F-54** closed `done` by `verify` (2026-10-05): every other path shape matches Core 2026.9.4. **F-51** closed `done` by `P8-19`. No `blocks-active` (**F-45** closed `done` by `P8-13`, 2026-10-04). **F-46** closed `done` by `P8-16`. **F-47** closed `done` by `P8-17`. **F-50** closed `done` by `P8-18`; **F-49** closed `done` by `P8-14`. Fourteen `defer`s: **F-77** (named YAML-mode dashboards refused while the default is served), **F-78** (view badges' entities not read), **F-73** (a Zigbee2MQTT group named after a leading part of a device name; D-10-12's accepted residual), **F-70** (`linkquality` masked as a registry name), **F-71** (log time without zone), **F-72** (audit parameters in clear), **F-62** (`::` forms masked as IPv6; re-triaged at `P10-12`, stays), **F-52** (no LICENSE; owner deferred 2026-10-04), **F-32** (D-05-7's
 `search/related` fallback), **F-33** (phase 06 topic), **F-34** (non-admin gets
 no automation hypotheses), **F-36** (statistics-based staleness; re-triage on v1
 usage data), **F-43** (TLS; re-triage with remote access), **F-44** (configurable budget limits; v1 usage data). No open `unknown` (**F-54** `verify`d 2026-10-05, **F-48** 2026-10-04, both closed `done`).
@@ -131,8 +130,8 @@ usage data), **F-43** (TLS; re-triage with remote access), **F-44** (configurabl
 
 Last 5 closed tasks, one line each. Older entries live in `journal/`.
 
+- 2026-12-04 · `P10-24` — `DashboardCard.Unresolved` (`javascript`/`jinja`/`template_ref`, closed vocabulary in `model`) and `Dashboard.UnresolvedCards`; `[[[ ]]]` now a template (F-76); `Entities` is `[]` not `null`; catalog and §9 say what the marker means.
 - 2026-12-04 · `P10-20` — `walker.scan` takes a card scope: `entity`/`entity_id`/`triggers_update`/`entities` at any depth go to the card, `card`/`cards` objects/lists become `Children`; popups, action targets and `custom_fields` now mapped; no model change.
 - 2026-12-04 · `P10-21` — source + Pi: the Mosquitto App's nginx answers `/superuser` and `/acl` 200, so a custom `acl_file` is never reached; `ha_inspector` read and wrote outside its ACL; note `docs/research/2026-12-04-mosquitto-acl.md`; F-66's layer does not exist; owner chose D-10-13 (accept), `P10-22` rewritten.
 - 2026-12-04 · `P10-19` — read the owner's YAML-mode dashboard by masked `grep`: 38 button-cards, 32 plain, 6 with no `entity` (3 name ids in `triggers_update`, 1 in JS, 2 none), 0 template-inherited; note `docs/research/2026-12-04-button-card-shapes.md`; F-74, F-75 filed.
 - 2026-12-04 · `P10-18` — `get_mqtt_messages` applies D-10-12: `mqtt.ValidateDeviceName` (one copy, two callers), overlap check in `deviceListed`, per-rule reasons without the name.
-- 2026-12-04 · `P10-17` — D-10-12: widen `/` names, refusing empty and reserved levels (`bridge`, `set`/`get`, `availability`) and overlap with another listed device; grammar and §4 amended, `P10-18` DoD rewritten; F-73 `defer`.

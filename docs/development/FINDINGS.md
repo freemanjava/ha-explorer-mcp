@@ -1418,8 +1418,8 @@ is a change to D-05-3 and wants its own decision.
 **Kind:** `inconsistency`
 **What:** D-10-6 (phase 10 Decisions) routes Jinja and button-card `[[[ … ]]]` strings to `untrusted_template` under `allow`. `walker.text` (`internal/ha/lovelace/map.go`) recognises only `{{` / `{%`, so a JavaScript template is counted in `Withheld`. `P10-04`'s DoD said "template strings", not which kinds. `P10-20`'s superseded draft said JavaScript text never ships, which contradicted D-10-6.
 **Impact:** under `allow`, the reader cannot see the JavaScript that decides which entities a button-card shows. No leak: the drift withholds more than the decision allows, not less.
-**Triage:** `queue-next`
-**Outcome:** D-10-14 rule 4 restates D-10-6. Became `P10-24` (2026-12-04 `plan`). Closes when `P10-24` closes.
+**Triage:** `done`
+**Outcome:** D-10-14 rule 4 restates D-10-6. Became `P10-24` (2026-12-04 `plan`); closed by `P10-24` (2026-12-04): `[[[ ]]]` goes to `Templates`.
 
 ### F-77 · Named YAML-mode dashboards are refused while the YAML-mode default is served · 2026-12-04
 **Kind:** `inconsistency`

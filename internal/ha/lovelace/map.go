@@ -216,11 +216,37 @@ func (w *walker) card(m map[string]any, depth int) model.DashboardCard {
 			card.Children = append(card.Children, w.cards(m[k], depth+1)...)
 		case k == "card":
 			card.Children = append(card.Children, w.cards([]any{m[k]}, depth+1)...)
+		case k == "template":
+			sc.mark(model.UnresolvedTemplateRef, templateNamed(m[k]))
+			w.scan(sc, k, m[k], 0)
 		default:
 			w.scan(sc, k, m[k], 0)
 		}
 	}
+	w.markUnresolved(sc)
 	return card
+}
+
+// templateNamed reports whether a card's template key names a library entry:
+// a non-empty string or a list holding one.
+func templateNamed(v any) bool {
+	switch x := v.(type) {
+	case string:
+		return x != ""
+	case []any:
+		return slices.ContainsFunc(x, templateNamed)
+	}
+	return false
+}
+
+// markUnresolved settles the card's marker once its keys are walked: sorted,
+// once each, and counted in the dashboard total (D-10-14 rule 3).
+func (w *walker) markUnresolved(sc *cardScope) {
+	if len(sc.unresolved) == 0 {
+		return
+	}
+	sc.card.Unresolved = sortedKeysOf(sc.unresolved)
+	w.d.UnresolvedCards++
 }
 
 // token passes a type, path or strategy name only if it is lowercase words,
@@ -248,7 +274,7 @@ func (w *walker) entity(sc *cardScope, key string, v any) {
 		}
 		sc.card.Entities = append(sc.card.Entities, model.EntityID(s))
 	default:
-		w.text(key, s)
+		w.text(sc, key, s)
 	}
 }
 
@@ -293,8 +319,21 @@ func (w *walker) entityList(sc *cardScope, v any) {
 // Entities and cards found under it become its Children (D-10-14 rules 1-2).
 // A nil scope is a view or section scan, which reads neither.
 type cardScope struct {
-	card  *model.DashboardCard
-	depth int
+	card       *model.DashboardCard
+	depth      int
+	unresolved map[string]bool
+}
+
+// mark records one Unresolved marker when cond holds. A nil scope (a view or
+// section scan) has no card to mark.
+func (sc *cardScope) mark(marker string, cond bool) {
+	if sc == nil || !cond {
+		return
+	}
+	if sc.unresolved == nil {
+		sc.unresolved = map[string]bool{}
+	}
+	sc.unresolved[marker] = true
 }
 
 // entityKeys are the keys that name entities wherever they appear in a card.
@@ -313,7 +352,7 @@ func (w *walker) scan(sc *cardScope, key string, v any, depth int) {
 	}
 	switch x := v.(type) {
 	case string:
-		w.text(key, x)
+		w.text(sc, key, x)
 	case []any:
 		for _, item := range x {
 			w.scan(sc, key, item, depth+1)
@@ -351,13 +390,19 @@ func (w *walker) scanMember(sc *cardScope, k string, v any, depth int) {
 	w.scan(sc, k, v, depth+1)
 }
 
-// text routes one string: a Jinja template to Templates (capped), anything
-// else to the Withheld count.
-func (w *walker) text(key, s string) {
-	if !strings.Contains(s, "{{") && !strings.Contains(s, "{%") {
+// text routes one string: a [[[ ]]] or Jinja template to Templates (capped,
+// D-10-6) and its kind to the card's marker, anything else to the Withheld
+// count. The marker is set before the cap, so a full Templates list still
+// tells the reader the card holds a template.
+func (w *walker) text(sc *cardScope, key, s string) {
+	js := isJavaScriptTemplate(s)
+	jinja := strings.Contains(s, "{{") || strings.Contains(s, "{%")
+	if !js && !jinja {
 		w.d.Withheld++
 		return
 	}
+	sc.mark(model.UnresolvedJavaScript, js)
+	sc.mark(model.UnresolvedJinja, jinja)
 	if len(w.d.Templates) >= maxTemplates {
 		w.d.Truncated = true
 		return
@@ -374,6 +419,21 @@ func (w *walker) text(key, s string) {
 		t.Text, t.Truncated = s[:cut], true
 	}
 	w.d.Templates = append(w.d.Templates, t)
+}
+
+// isJavaScriptTemplate recognises a custom-button-card style [[[ ... ]]] string.
+func isJavaScriptTemplate(s string) bool {
+	t := strings.TrimSpace(s)
+	return len(t) >= 6 && strings.HasPrefix(t, "[[[") && strings.HasSuffix(t, "]]]")
+}
+
+func sortedKeysOf(m map[string]bool) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
 }
 
 func sortedKeys(m map[string]any) []string {
