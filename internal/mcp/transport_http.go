@@ -202,7 +202,7 @@ func newHTTPServer(h http.Handler) *http.Server {
 		MaxHeaderBytes:    maxHeaderBytes,
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
-		WriteTimeout:      policy.CompositeDeadline() + writeTimeoutMargin,
+		WriteTimeout:      policy.LongestDeadline() + writeTimeoutMargin,
 		IdleTimeout:       idleTimeout,
 	}
 }

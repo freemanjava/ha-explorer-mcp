@@ -68,3 +68,8 @@ Probes in `cmd/spike` (`SPIKE_EXTENDED=1`), research file and invented fixtures;
 ### 2026-12-04 · P10-15
 `unsupportedLog` sets `Scrubbed` to an empty map; two through-the-server tests (core reader down, app source with no Supervisor reader) plus refusal/unknown-slug staying errors.
 **Surprise:** the SDK reports a nil map as a schema failure only through the real transport; the direct `getLogs` tests could not see it.
+
+### 2026-12-04 · P10-12
+Measured every new tool under `mask`, `allow` and `deny` on the Pi; F-67 reproduced and fixed with a `live_read` class (30 s window, 40 s deadline, D-10-11); note written; version `1.2.0`; F-68…F-72 filed.
+**Surprise:** the audit line is INFO, so `log_level: debug` was never needed; a rejected `busy` call leaves no audit line; the scrubber masks the protocol key `linkquality`.
+**Left open:** no CPU/memory measured; the `allow`-only template path was not exercised (no template text on this dashboard); F-66, F-68, F-69 wait for `plan`.

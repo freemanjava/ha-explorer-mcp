@@ -270,6 +270,24 @@ func TestGetMQTTMessages_ListenWindow_PassedAndCapped(t *testing.T) {
 	}
 }
 
+// F-67 (P10-12): the window cap plus the measured overhead must fit the class
+// deadline, and the tool must carry the live class, or a window the tool
+// accepts is one it cannot finish.
+func TestGetMQTTMessages_Class_DeadlineFitsMaxWindow(t *testing.T) {
+	tool, ok := lookup(Catalog(), "get_mqtt_messages")
+	if !ok || tool.Class != policy.ClassLiveRead {
+		t.Fatalf("get_mqtt_messages class = %v, want live_read", tool.Class)
+	}
+	window := time.Duration(MaxMQTTListenSeconds) * time.Second
+	if window != 30*time.Second {
+		t.Errorf("window cap = %v, want 30s (owner, 2026-12-04)", window)
+	}
+	overhead := mqtt.HandshakeTimeout + mqtt.RetainedWait
+	if window+overhead >= policy.LimitsFor(tool.Class).Deadline {
+		t.Errorf("window %v + worst-case overhead %v does not fit deadline %v", window, overhead, policy.LimitsFor(tool.Class).Deadline)
+	}
+}
+
 // The client's own truncation is reported.
 func TestGetMQTTMessages_ReaderTruncated_Reported(t *testing.T) {
 	reader := newFakeMQTT(stateMsg(`{"a":1}`, true))

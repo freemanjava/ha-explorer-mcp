@@ -18,12 +18,17 @@ const (
 	// ClassComposite is a diagnostic that correlates several sources within
 	// one invocation and is allowed roughly double the normal read's spend.
 	ClassComposite
+	// ClassLiveRead is a read that deliberately waits on a live source: the
+	// normal read's spend with a deadline that outlasts its longest wait.
+	ClassLiveRead
 )
 
 func (c Class) String() string {
 	switch c {
 	case ClassComposite:
 		return "composite_diagnostic"
+	case ClassLiveRead:
+		return "live_read"
 	default:
 		return "normal_read"
 	}
@@ -75,12 +80,18 @@ const (
 	// of history) took 5.3 s.
 	normalDeadline    = 10 * time.Second
 	compositeDeadline = 30 * time.Second
+
+	// A live MQTT window is capped at 30 s (owner, 2026-12-04, F-67). The Pi
+	// run of that day measured a window of N s finishing in N + 0.02..0.45 s;
+	// 10 s of margin covers the handshake (5 s) and the retained wait (1 s) at
+	// their worst, so the window cap always fits inside the deadline.
+	liveDeadline = 40 * time.Second
 )
 
-// CompositeDeadline is the longest any single invocation may run. The HTTP
-// transport derives its write timeout from it so a composite tool's own
-// deadline always fires before a connection is cut (D-08-7).
-func CompositeDeadline() time.Duration { return compositeDeadline }
+// LongestDeadline is the longest any single invocation may run. The HTTP
+// transport derives its write timeout from it so a tool's own deadline always
+// fires before a connection is cut (D-08-7).
+func LongestDeadline() time.Duration { return max(compositeDeadline, liveDeadline) }
 
 // LimitsFor returns the measured defaults for a class. An unrecognized class
 // falls back to the tightest one: failing closed is the rule, and a zero
@@ -94,6 +105,11 @@ func LimitsFor(c Class) Limits {
 			MaxBytes:         compositeMaxBytes,
 			Deadline:         compositeDeadline,
 		}
+	}
+	if c == ClassLiveRead {
+		l := LimitsFor(ClassNormalRead)
+		l.Deadline = liveDeadline
+		return l
 	}
 	return Limits{
 		MaxHARequests:    normalMaxHARequests,

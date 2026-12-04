@@ -37,6 +37,35 @@ func TestLimitsFor_Composite_EntityCapNotWidenedBeyondMeasurement(t *testing.T) 
 	}
 }
 
+// F-67, measured on the Pi 2026-12-04: a live MQTT window of N s ran in
+// N + 0.02..0.45 s, and the handshake and retained wait add up to 6 s more in
+// the worst case, so the live class must outlast the window by a margin.
+func TestLimitsFor_Live_DeadlineOutlastsWindowPlusOverhead(t *testing.T) {
+	l := LimitsFor(ClassLiveRead)
+	if l.Deadline != 40*time.Second {
+		t.Fatalf("live deadline = %v, want 40s", l.Deadline)
+	}
+	normal := LimitsFor(ClassNormalRead)
+	l.Deadline = normal.Deadline
+	if l != normal {
+		t.Fatalf("live class differs from normal beyond its deadline: %+v vs %+v", l, normal)
+	}
+}
+
+func TestClass_Live_NameIsStable(t *testing.T) {
+	if got := ClassLiveRead.String(); got != "live_read" {
+		t.Fatalf("String() = %q, want live_read", got)
+	}
+}
+
+func TestLongestDeadline_IsTheLongestClassDeadline(t *testing.T) {
+	for _, c := range []Class{ClassNormalRead, ClassComposite, ClassLiveRead} {
+		if LimitsFor(c).Deadline > LongestDeadline() {
+			t.Errorf("class %v deadline %v exceeds LongestDeadline %v", c, LimitsFor(c).Deadline, LongestDeadline())
+		}
+	}
+}
+
 func TestLimitsFor_UnknownClass_FallsBackToNormalRead(t *testing.T) {
 	if LimitsFor(Class(99)) != LimitsFor(ClassNormalRead) {
 		t.Fatal("unknown class must fall back to the tightest class, not to zero limits")
