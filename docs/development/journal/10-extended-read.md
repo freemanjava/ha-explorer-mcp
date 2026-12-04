@@ -126,3 +126,8 @@ Note `docs/research/2026-12-04-mosquitto-acl.md`: read App 7.1.3 / Mosquitto 2.1
 `INSTALL.md` §5 drops the ACL block and says the Mosquitto App grants every login every topic, so read-only is the binary's; the architecture doc (T15, ADR-014, D-10-12 text), `mqtt/client.go`, README and both "unconfigured" reasons no longer promise a read-only broker; the `P10-10` #4 test now asserts the honest wording.
 **Surprise:** the "read-only broker user" claim sat in six places, two of them strings the tool returns to the client.
 **Left open:** observing the login as §5 now describes it (`P10-23`).
+
+### 2026-12-04 · P10-23
+Observed App 1.2.0 on the Pi: the slash-name device is read (`unsupported` gone), MQTT reads with no ACL, the default dashboard returns `entities: []` with `Unresolved` tokens (63 button-cards: ~53 with entities, ~10 marked, none bare); ~28 popup button-cards mapped against 33. Version set to `1.3.0`; F-66, F-68, F-69, F-74, F-75 closed.
+**Surprise:** the Pi's `1.2.0` image already held every fix; the dashboard answer reports `Truncated: true` at 139 cards, cause unchecked.
+**Left open:** a message body for the slash-name device (the sensor was idle); the owner merges, tags `v1.3.0` and pushes.

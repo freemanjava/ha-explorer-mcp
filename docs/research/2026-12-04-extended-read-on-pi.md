@@ -109,3 +109,26 @@ and log timestamps mix UTC (App lines) with local time (Zigbee2MQTT lines) witho
 CPU and memory of the Pi under these calls; any call above 10 s (the 30 s window is a cap by
 decision); a dashboard with template text under `allow`; a second client; `get_logs` for
 Core, Supervisor or the host; larger logs (the 500-line maximum).
+
+## P10-23 — the fixes observed on the Pi (2026-12-04)
+
+App `1.2.0` (built after `P10-20`, `P10-24`, `P10-22`), default profile. Ids and names withheld.
+Counts below are read by hand from one `get_dashboard` answer (the default dashboard) and are
+approximate to ±1.
+
+- **Device name with `/` (D-10-12).** `get_mqtt_messages` for an air-conditioner door sensor whose
+  name contains `/` now answers `Unsupported: false`, `Source: zigbee2mqtt_broker`, `none_retained: true`
+  (retained only, and with a 5 s live window); before it was `unsupported`. A plain-name device answers
+  the same way. The sensor sent nothing in the window, so no message body was observed for the slash name.
+- **No ACL (D-10-13).** The login without an ACL reads as §5 describes it: both reads above succeeded.
+- **Dashboard.** 139 cards counted, 69 `UnresolvedCards`, `Truncated: true`, 13 ids and 33 templates withheld.
+  63 button-cards were visible: ~53 carry entities, ~10 have none. Tokens: `template_ref` on 62,
+  `javascript` on ~18 (one card has `javascript` alone), `jinja` only on non-button cards (`entities`,
+  `glance`). **No button-card has neither entities nor a token.** `entities` is `[]`, never `null`.
+  Against `P10-19`'s six entity-less cards: none is a bare `null` any more; the entity-less ones are
+  marked (`template_ref` or `javascript`).
+- **Popups.** ~28 button-cards are mapped as children of another card (the note counted 33 under
+  `tap_action`). That is not "well short"; no finding filed.
+- **Not checked:** why `Truncated: true` on a 139-card dashboard; message bodies for the slash name.
+
+Result: matches D-10-12, D-10-14 and the DoDs of `P10-20` and `P10-24`.
