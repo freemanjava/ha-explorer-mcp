@@ -389,7 +389,7 @@ row and the README list with it, as Phase 09 did.
 
   `make check` green.
 
-- [ ] **`P10-07` · Bounded Supervisor log reader** (D-10-4) `blocked:P10-02,P10-06`
+- [x] **`P10-07` · Bounded Supervisor log reader** (D-10-4) `blocked:P10-02,P10-06`
   `internal/ha/logs/`: a `LogReader` interface. It streams the response and stops at a
   line cap and a byte cap (named constants citing `P10-02`). It uses the `Range` bound
   where `P10-02` showed it works.

@@ -9,6 +9,7 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/freemanjava/ha-explorer-mcp/internal/audit"
+	"github.com/freemanjava/ha-explorer-mcp/internal/ha/logs"
 	"github.com/freemanjava/ha-explorer-mcp/internal/policy"
 )
 
@@ -92,6 +93,9 @@ type Options struct {
 	// for get_dashboard (P10-05). Nil leaves that row "not implemented in
 	// this build".
 	Dashboards dashboardReader
+	// Logs reads bounded Supervisor logs for get_logs (P10-08). Nil leaves that
+	// row "not implemented in this build".
+	Logs logs.LogReader
 	// Logbook reads logbook/get_events for get_automation_traces' non-admin
 	// fallback evidence (F-11). Nil means that response's fallback fields
 	// stay empty rather than being fetched — a degradation of the fallback
