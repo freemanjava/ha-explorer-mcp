@@ -44,3 +44,8 @@ Probes in `cmd/spike` (`SPIKE_EXTENDED=1`), research file and invented fixtures;
 `internal/mqtt`: a 3.1.1 subscriber subset. It encodes CONNECT, SUBSCRIBE, PINGREQ and DISCONNECT only, through `frame`'s table, and a source test pins every call site. Two reads: `Devices` (bridge/devices) and `Device(name, listen)` (state + availability). Errors wrap the `ha` sentinels. Tested against a fake broker over real TCP.
 **Surprise:** MQTT has no end-of-retained marker. "Retained only" is a timed window after SUBACK, cut short once every exact filter has delivered its one retained message, so a topic with nothing retained always costs the full `RetainedWait`.
 **Left open:** some brokers accept a SUBSCRIBE the ACL denies (SUBACK 0x00) and then deliver nothing, which would read as "none retained". With `P10-10`'s `topic read <base>/#` ACL that cannot happen; `P10-12` observes a misconfigured user on Mosquitto. Not wired into `cmd/server`.
+
+### 2026-12-04 · P10-10
+`loadMQTT` reads the five `mqtt_*` options once; no host means disabled with a reason, a wildcard base refuses start. Password joins the redaction secrets. Schema, INSTALL §5 and manifest/docs tests landed.
+**Surprise:** the schema's `str?`/`port?` keys are absent, not empty, when unset, so the defaults (port 1883, base `zigbee2mqtt`) live in code, not in `options:`.
+**Left open:** the client is built but not yet in `mcp.Options` (`P10-11`).

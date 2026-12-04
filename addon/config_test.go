@@ -226,6 +226,44 @@ func TestAddonManifest_HTTPSecret_IsRequiredPassword(t *testing.T) {
 	}
 }
 
+// TestAddonManifest_MQTTOptions_OptionalAndPasswordMasked guards D-10-8: the
+// broker options are optional (unset keeps MQTT off), the password is masked,
+// and no broker credential ships as a default.
+func TestAddonManifest_MQTTOptions_OptionalAndPasswordMasked(t *testing.T) {
+	raw, err := os.ReadFile("config.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	for _, want := range []string{
+		"\n  mqtt_host: str?\n", "\n  mqtt_port: port?\n", "\n  mqtt_username: str?\n",
+		"\n  mqtt_password: password?\n", "\n  mqtt_base_topic: str?\n",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("config.yaml schema lacks %q", strings.TrimSpace(want))
+		}
+	}
+	if strings.Contains(optionsBlock(text), "mqtt_") {
+		t.Error("config.yaml options: must not ship a default for any mqtt_* option")
+	}
+}
+
+// TestInstallDocs_MQTTSection_NamesReadOnlyACL guards P10-10 #4: the install
+// guide tells the owner to create a broker user that can only read the base
+// topic.
+func TestInstallDocs_MQTTSection_NamesReadOnlyACL(t *testing.T) {
+	raw, err := os.ReadFile("../docs/INSTALL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	for _, want := range []string{"topic read zigbee2mqtt/#", "mqtt_host", "mqtt_password"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("docs/INSTALL.md lacks %q", want)
+		}
+	}
+}
+
 // optionsBlock returns the text of the top-level options: block.
 func optionsBlock(text string) string {
 	_, after, ok := strings.Cut(text, "\noptions:\n")

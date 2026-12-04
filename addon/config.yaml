@@ -64,3 +64,12 @@ schema:
   http_secret: password
   privacy_profile: list(mask|allow|deny)
   log_level: list(debug|info|warn|error)
+  # D-10-8: the optional broker login for get_mqtt_messages. A dedicated
+  # Mosquitto user with `topic read <base>/#` only; never Supervisor's
+  # /services/mqtt, which would hand out a login that can publish. Unset
+  # mqtt_host means MQTT stays off. The password is held in memory only.
+  mqtt_host: str?
+  mqtt_port: port?
+  mqtt_username: str?
+  mqtt_password: password?
+  mqtt_base_topic: str?

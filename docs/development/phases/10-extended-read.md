@@ -465,7 +465,7 @@ row and the README list with it, as Phase 09 did.
   keep-alive. The caps (`MaxMessages` 100, `MaxReadBytes` 2 MiB, `MaxListen` 60 s, `RetainedWait` 1 s) are
   starting values for `P10-12` to measure. Nothing in `cmd/server` uses the package yet (`P10-10`, `P10-11`).
 
-- [ ] **`P10-10` · Broker options and install docs** (D-10-8) `blocked:P10-09`
+- [x] **`P10-10` · Broker options and install docs** (D-10-8) `blocked:P10-09`
   The App schema gains the D-10-8 options, loaded once with the password held in memory
   only. The install docs gain a section on creating a Mosquitto user with
   `topic read <base>/#` and nothing else.
@@ -476,6 +476,11 @@ row and the README list with it, as Phase 09 did.
   4. The docs section exists.
 
   `make check` green.
+  **As built (2026-12-04):** `cmd/server/mqttconfig.go`: `loadMQTT` returns `mqttSettings`; no `mqtt_host` is disabled
+  with `disabledReason` (the text `P10-11` answers `unsupported` with), a wildcard base topic or bad port refuses start,
+  a password needs a username. The options file wins over `HA_INSPECTOR_MQTT_*` env, as D-08-9. The password joins the
+  log-redaction secrets; the startup line shows address and base topic only. `addon/config.yaml` schema: optional
+  `str?`/`port?`/`password?`, no defaults. `docs/INSTALL.md` §5. The client is built but not yet passed to `mcp.Options`.
 
 - [ ] **`P10-11` · Tool `get_mqtt_messages`** (D-10-4, D-10-3, D-10-5) `blocked:P10-02,P10-03,P10-10`
   `internal/mcp/mqtt_tools.go`, plus a catalog row. `device` is checked against the

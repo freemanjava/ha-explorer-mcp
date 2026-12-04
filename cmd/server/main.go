@@ -66,6 +66,11 @@ func run() error {
 		return err
 	}
 
+	broker, err := loadMQTT(os.Getenv, optionsPath)
+	if err != nil {
+		return err
+	}
+
 	token := os.Getenv(envSupervisorToken)
 	var secrets []string
 	if token != "" {
@@ -73,6 +78,9 @@ func run() error {
 	}
 	if transport.httpSecret != "" {
 		secrets = append(secrets, transport.httpSecret)
+	}
+	if broker.password != "" {
+		secrets = append(secrets, broker.password)
 	}
 
 	log := mcp.NewLogger(cfg.level, secrets...)
@@ -84,6 +92,7 @@ func run() error {
 	defer stop()
 
 	log.InfoContext(ctx, "starting", "version", version, "transport", transport.transport, "privacy_profile", cfg.profileName)
+	logMQTT(ctx, log, broker)
 
 	manager := ha.NewManager(coreWebSocketURL, token, log)
 	manager.Start(ctx)
