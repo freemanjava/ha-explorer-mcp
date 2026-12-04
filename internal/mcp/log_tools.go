@@ -164,6 +164,9 @@ func checkInstalled(ctx context.Context, apps supervisorAppReader, slug string) 
 func unsupportedLog(out model.LogExtract, reason string) model.LogExtract {
 	out.Unsupported = true
 	out.UnsupportedReason = reason
+	// The output schema types Scrubbed as an object, so a nil map would fail
+	// validation: "nothing scrubbed" is an empty map.
+	out.Scrubbed = map[string]int{}
 	return out
 }
 

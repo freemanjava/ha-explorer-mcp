@@ -64,3 +64,7 @@ Probes in `cmd/spike` (`SPIKE_EXTENDED=1`), research file and invented fixtures;
 `get_mqtt_messages`: device checked against retained `bridge/devices` before its topics are subscribed; payloads scrubbed with the per-call registry set; topic never returned, only `kind`.
 **Surprise:** a nil `Scrubbed` map fails the SDK's output schema through the server, but not a direct call; `get_logs`' unsupported path has the same bug (F-65).
 **Left open:** caps and budget class stay provisional until `P10-12` measures them.
+
+### 2026-12-04 · P10-15
+`unsupportedLog` sets `Scrubbed` to an empty map; two through-the-server tests (core reader down, app source with no Supervisor reader) plus refusal/unknown-slug staying errors.
+**Surprise:** the SDK reports a nil map as a schema failure only through the real transport; the direct `getLogs` tests could not see it.

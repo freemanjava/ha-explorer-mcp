@@ -210,6 +210,56 @@ func TestGetLogs_SupervisorAbsent_Unsupported(t *testing.T) {
 	}
 }
 
+// P10-15 (F-65): the unsupported answers go through the real server, because a
+// direct getLogs call never meets the output schema, which types scrubbed as an
+// object. A nil map there fails validation and turns "cannot check" into an error.
+func TestGetLogs_Unsupported_ThroughServer_PassesOutputSchema(t *testing.T) {
+	down := fmt.Errorf("%w: unreachable", ha.ErrUpstreamUnavailable)
+	cases := map[string]struct {
+		opts Options
+		args map[string]any
+	}{
+		"core reader unavailable": {
+			opts: logOptions(&fakeLogReader{err: down}, fakeAppLister{}, policy.Profile{}),
+			args: map[string]any{"source": "core"},
+		},
+		"app source without a Supervisor reader": {
+			opts: func() Options {
+				o := logOptions(&fakeLogReader{}, fakeAppLister{}, policy.Profile{})
+				o.Supervisor = nil
+				return o
+			}(),
+			args: map[string]any{"source": "app", "app": "core_mosquitto"},
+		},
+	}
+	for name, c := range cases {
+		out, raw, err := callLogs(t, c.opts, c.args)
+		if err != nil {
+			t.Errorf("%s: %v, want an unsupported answer, not a tool error", name, err)
+			continue
+		}
+		if !out.Unsupported || out.UnsupportedReason == "" {
+			t.Errorf("%s: out = %+v, want unsupported with a reason", name, out)
+		}
+		if !strings.Contains(raw, `"Scrubbed":{}`) {
+			t.Errorf("%s: %s, want scrubbed to be an empty object", name, raw)
+		}
+	}
+}
+
+// P10-15 (3): a refusal and an unknown slug stay errors through the server.
+func TestGetLogs_RefusedAndUnknown_ThroughServer_StayErrors(t *testing.T) {
+	denied := fmt.Errorf("%w: role", ha.ErrPolicyDenied)
+	if _, _, err := callLogs(t, logOptions(&fakeLogReader{err: denied}, fakeAppLister{}, policy.Profile{}),
+		map[string]any{"source": "host"}); err == nil {
+		t.Error("a policy refusal came back as an answer")
+	}
+	if _, _, err := callLogs(t, logOptions(&fakeLogReader{}, fakeAppLister{slugs: []string{"core_mosquitto"}}, policy.Profile{}),
+		map[string]any{"source": "app", "app": "not_installed"}); err == nil {
+		t.Error("an unknown slug came back as an answer")
+	}
+}
+
 // A refusal by policy is not "absent" and not "cannot check": it stays an error.
 func TestGetLogs_PolicyDenied_StaysDistinct(t *testing.T) {
 	denied := fmt.Errorf("%w: role", ha.ErrPolicyDenied)
