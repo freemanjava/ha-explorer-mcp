@@ -1370,7 +1370,7 @@ is a change to D-05-3 and wants its own decision.
 **What:** a friendly name with `/` is `unsupported` before any subscription (by design: it would build a topic with an extra level). Zigbee2MQTT allows such names, and at least one device on the Pi carries one. The call costs 0 ms and is audited as a success.
 **Impact:** those devices have no MQTT evidence through this tool; users will hit it. No leak.
 **Triage:** `queue-next`
-**Outcome:** planned 2026-12-04: `P10-16` (verify Zigbee2MQTT's name rules and base topics), `P10-17` (🧠 review, D-10-12: widen or keep with a plain reason), `P10-18` (implement), `P10-23` (observed on the Pi). Closes when `P10-23` closes.
+**Outcome:** planned 2026-12-04: `P10-16` (verify Zigbee2MQTT's name rules and base topics), `P10-17` (🧠 review, D-10-12: widen or keep with a plain reason), `P10-18` (implement), `P10-23` (observed on the Pi). Closes when `P10-23` closes. `P10-17` (2026-12-04) decided D-10-12: widen, with reserved-level and overlap rules; residual filed as F-73 (`defer`).
 
 ### F-70 · The text scrubber masks a protocol key that equals a registry name (`linkquality`) · 2026-12-04
 **Kind:** `inconsistency`
@@ -1392,3 +1392,10 @@ is a change to D-05-3 and wants its own decision.
 **Impact:** real ids sit in a log users paste into chats and issues, which the secret-scanning rule treats as a leak path.
 **Triage:** `defer`
 **Outcome:** the owner decides whether parameters belong in the audit under `mask`/`deny`.
+
+### F-73 · A Zigbee2MQTT group named after a leading part of a device name can collide with that device's topics · 2026-12-04
+**Kind:** `defect`
+**What:** D-10-12 rule 4 refuses a device name `a/b` when a *device* named `a` is listed, because anything under `<base>/a/` is treated as `a`'s. Group names are not visible: they live in `bridge/groups`, outside `P10-01`'s three-filter set. A group named `a` therefore passes, and a read for device `a/b` could receive group traffic published under `<base>/a/…` on `<base>/a/b`. The `/availability` form is already closed by name (D-10-12 rule 3).
+**Impact:** misattributed, already-scrubbed traffic from under `<base>/`, needing a group named after a leading part of a device name. No write, nothing read outside the ACL. Closing it needs a fourth filter (`<base>/bridge/groups`) and a new review.
+**Triage:** `defer`
+**Outcome:** accepted residual in D-10-12 (`P10-17`). Re-triage if a misattributed read is observed, or if `bridge/groups` enters the filter set for another reason.

@@ -146,7 +146,7 @@ Trust boundary: MCP instructions/schema/code are trusted; Home Assistant entity 
 | T12 Log/dashboard/MQTT text as T2 (Phase 10) | A log line, a dashboard markdown card or an MQTT payload says "ignore previous instructions and…"; attacker-chosen text reaches logs through any integration. | Returned only in `untrusted_text` / `untrusted_template`; nothing in the server reads it; the scrubber transforms, never branches — **tests `P10-03` #5, `P10-05` #2, `P10-08` #4**. Templates only under `allow` (D-09-6) — **`P10-05` #2**. |
 | T13 Secrets in the new sources (Phase 10) | An integration's debug log prints a bearer token or a URL with credentials; a camera card embeds `user:pass@`; a resource URL carries `?token=`. | D-10-3 secret stripping under every profile, plus exact-value stripping of this process's own secrets — **`P10-03` #1, `P10-08` #3**; resource URLs lose userinfo and query, dashboard free text withheld — **`P10-04` #2, #3**. |
 | T14 Broker-credential leakage (Phase 10) | The MQTT password reaches a log line, an error string or a response; or the Observer borrows the HA integration's broker login, which can publish. | Credential from App options only, never Supervisor's `/services/mqtt` — **`P10-06` #4**; never logged — **`P10-10` #3**; a refused CONNACK reported without it — **`P10-09` #4**; stripped by exact value — **`P10-03` #1**. |
-| T15 MQTT publish path (Phase 10) | One PUBLISH to `zigbee2mqtt/<device>/set` switches a light; a CONNECT Will makes the broker publish on the client's behalf; a reused client id kicks Zigbee2MQTT off the broker. | No PUBLISH encoder linked in, encodable set asserted — **`P10-09` #1**; CONNECT with Will flag 0, clean session, random client id; QoS 0 only — **`P10-09` #9, #10**; topic built server-side, wildcards refused — **`P10-09` #2, `P10-11` #1**; broker ACL `read` on `<base>/#` only — **`P10-10` #4**. |
+| T15 MQTT publish path (Phase 10) | One PUBLISH to `zigbee2mqtt/<device>/set` switches a light; a CONNECT Will makes the broker publish on the client's behalf; a reused client id kicks Zigbee2MQTT off the broker. | No PUBLISH encoder linked in, encodable set asserted — **`P10-09` #1**; CONNECT with Will flag 0, clean session, random client id; QoS 0 only — **`P10-09` #9, #10**; topic built server-side, wildcards refused — **`P10-09` #2, `P10-11` #1**; a device name with `/` read only if no level is empty, reserved (`bridge` first, `set`/`get` later, `availability` last) or another listed device's leading part (D-10-12) — **`P10-18` #2, #3, #5**; broker ACL `read` on `<base>/#` only — **`P10-10` #4**. |
 | T16 Unbounded new sources (Phase 10) | A `/logs/follow` stream never ends; a dashboard has thousands of cards; a retained `bridge/devices` is megabytes. | Follow/boot variants not allow-listed — **`P10-06` #6**; line and byte caps on an endless body — **`P10-07` #1**; node/depth caps — **`P10-04` #5**; remaining-length checked before allocation, message and byte caps — **`P10-09` #6, #7**. |
 
 **T5 as built (ADR-013, phase 08 D-08-4…D-08-11, 2026-10-03).** The App serves Streamable HTTP, stateless, on
@@ -172,6 +172,16 @@ tests name read paths too. The MQTT side has two independent locks, no encoder a
 never touches the gateway. The exact lists each code box implements are the table "Allow/deny lists" in
 `docs/development/phases/10-extended-read.md` Design Notes. F-43 (plain-HTTP secret) was re-triaged in the same
 review: the stolen-secret reach grows in privacy (scrubbed logs, dashboards, payloads), not in control.
+
+**D-10-12, device names with `/` (review `P10-17`, 2026-12-04).** `P10-01` refused `/` in a device name. A name with
+`/` adds topic levels to two exact SUBSCRIBE filters, which still sit under `<base>/` and inside the read-only ACL.
+So the widening cannot write and cannot read outside the base. Its one failure mode is a filter that matches a
+topic belonging to something else (`bridge/info`, another device's `/set` command, availability or per-device
+topics) and returns that traffic as this device's evidence. The device-name grammar in phase 10's "Allow/deny lists"
+refuses each such match by name, and by comparison against the retained `bridge/devices`. Where Zigbee2MQTT's topic
+set could not be enumerated, it fails closed. Residual, accepted and deferred (F-73): a Zigbee2MQTT *group* named
+after a leading part of a device name can still collide, because group names sit in `bridge/groups`, outside the
+reviewed filter set.
 
 # 5. Security Principles and Boundaries
 

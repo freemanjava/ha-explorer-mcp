@@ -96,8 +96,13 @@ the allow-lists fail closed.
 finding, not a widening. *Dashboard `url_path`:* `^[a-z0-9][a-z0-9_-]{0,63}$`, then
 membership in `lovelace/dashboards/list`. *MQTT base topic:* one or more `/`-separated
 levels, each non-empty, none containing `+`, `#` or NUL, and the first not starting with `$`.
-*MQTT device name:* non-empty, no `+`, `#`, `/` or NUL (a Zigbee2MQTT name containing `/`
-is answered `unsupported`, with a reason).
+*MQTT device name* (amended by D-10-12, `P10-17`, 2026-12-04): exactly a name in
+`bridge/devices`; non-empty, no `+`, `#`, NUL or control character; `/`-separated levels,
+each non-empty; first level not `bridge`, no later level `set` or `get`, last level not
+`availability` (ASCII case-insensitive); no other listed device named after a leading part
+of it or named `<name>/availability`. Anything else is answered `unsupported`, with which
+rule failed and that renaming the device in Zigbee2MQTT makes it readable. The SUBSCRIBE
+row below is unchanged in form: the `<device>` in its two filters may now span levels.
 
 **Core WebSocket — `P10-04`.** Each enters `allowedCommands` only once `P10-02` has seen it
 answer, as every entry has since `P1-02`.
@@ -285,6 +290,60 @@ overturn them at review.
   off. `.mailmap`, which changes how names are displayed but not the published patch.
   **Owner-side, outside the tree:** GitHub's "Block command line pushes that expose my
   email".
+
+- [x] **D-10-12 — A device name with `/` is read, unless its topics could be someone else's** — agent, 2026-12-04 `P10-17` (F-69)
+  The new review that `P10-01`'s table requires for any widening. Evidence:
+  `docs/research/2026-12-04-z2m-friendly-names.md` (Zigbee2MQTT `2.14.4`, read in source).
+  **What `/` changes, and what it does not.** The client subscribes to two exact filters,
+  `<base>/<name>` and `<base>/<name>/availability`, and never publishes (D-10-5). A name with
+  `/` adds topic levels, but every filter stays under `<base>/`, inside the broker ACL
+  (`P10-10` #4), with no wildcard. So widening cannot write and cannot read outside the base.
+  It can do one thing wrong: subscribe to a topic that belongs to something else, and return
+  that traffic labelled as this device's state or availability. That breaks rule 7 (never
+  fabricate). It also returns content nobody reviewed for this tool, such as `bridge/info`'s
+  settings copy, which the note did not audit field by field. Because both filters are exact,
+  a collision means an exact topic match. The rules below rule out each match the note
+  names. Where the note could not enumerate the topics, they fail closed (rule 3).
+  **Decision: (a), widen.** A name is read only if all of these hold:
+  1. It exactly equals a `friendly_name` in the retained `bridge/devices` (as now).
+  2. *Grammar:* non-empty, valid UTF-8, and within the existing byte cap. No `+`, `#`, NUL or
+     control character. Split on `/`, every level is non-empty (no leading, trailing or
+     doubled `/`; Zigbee2MQTT itself accepts an inner `//`).
+  3. *Reserved levels (ASCII case-insensitive, to over-refuse rather than rely on a regex
+     flag nobody read):* the first level is not `bridge`, and that includes the bare name
+     `bridge`, whose availability filter falls under `bridge/`, a namespace the note could
+     not fully enumerate. No level after the first is `set` or `get`, which Zigbee2MQTT's
+     command parser (`publish.ts:16,46`) would read as a command topic. The last level is
+     not `availability`, which is another entity's availability topic.
+  4. *No overlap with another listed device (exact, from the same `bridge/devices` read):*
+     no listed name equals a proper leading part of the name. For `a/b/c`, that means `a`
+     or `a/b`. Anything Zigbee2MQTT publishes under another device's name counts as that
+     device's, whatever it is, because per-device topics beyond `<name>` and
+     `<name>/availability` were not enumerated. And no listed name equals
+     `<name>/availability`, which would publish its state on this name's availability
+     filter.
+
+  Rules 2 and 3 are checked before the broker is contacted. Rule 4 needs the device list. A
+  name outside rules 2–4 is `unsupported`. Its reason says which rule failed and that
+  renaming the device in Zigbee2MQTT makes it readable. It never echoes the name, which may
+  be a registry name a `mask` profile hides. A name outside rule 1 stays `ErrNotFound`.
+  Rules 3 and 4 also apply to single-level names, so a bare `bridge`, or a name that
+  another device's name extends with `/availability`, is now refused. That closes a
+  collision which existed before this decision.
+  **Accepted residual:** groups. Zigbee2MQTT publishes a group's state at `<base>/<group>`,
+  and group names are unique against device names. But they live in `bridge/groups`, which
+  is outside `P10-01`'s exact filter set. So a *group* named after a leading part of the
+  name, or named `<name>/availability`, can still collide. Rule 3 closes the
+  `/availability` form by name alone, so what remains is a group named after a leading
+  part. The cost is misattributed traffic from under `<base>/`, already scrubbed: no write,
+  no read outside the ACL. Closing it means a fourth filter and a new review. Filed as
+  F-73, `defer`.
+  **Rejected:** (b), keep the refusal and improve the reason. It is safe, but it leaves
+  every `/` device, at least one of them on the Pi (F-69), without MQTT evidence, to guard
+  against collisions that rules 3 and 4 close by name. Also rejected: matching Zigbee2MQTT's
+  own validation and nothing more. It has no reserved words (note §1), so it would accept
+  `bridge/info` and `x/set`. Also rejected: deciding a collision from a message's payload
+  shape, which branches on HA data (rule 6, T2).
 
 ## Tasks
 
@@ -650,7 +709,7 @@ row and the README list with it, as Phase 09 did.
   device name is in it. A question the source does not answer is marked unanswered, not
   inferred.
 
-- [ ] **`P10-17` · Security review: device names with `/` (D-10-12)** 🧠 `blocked:P10-16` — F-69
+- [x] **`P10-17` · Security review: device names with `/` (D-10-12)** 🧠 — F-69
   This is the new review the allow/deny table asks for: `P10-01` set the device-name grammar
   to refuse `/`. Decide on the `P10-16` note. Record D-10-12 in **Decisions** with its
   rationale and the alternative it rejects. The candidates are:
@@ -666,20 +725,33 @@ row and the README list with it, as Phase 09 did.
   **DoD:** D-10-12 is recorded with what it rejects. The grammar is amended or explicitly
   confirmed. `P10-18`'s DoD matches the decision. No code.
 
-- [ ] **`P10-18` · `get_mqtt_messages` applies D-10-12** `blocked:P10-17` — F-69
-  The grammar lives in `internal/mqtt/topic.go` (`deviceSubscriptions`). That is the package
-  that builds and emits the topic, so the lock stays with the encoder (P10-01's MQTT table).
-  Under (a), the early `/` check in `internal/mcp/mqtt_tools.go` (`getMQTTMessages`) goes, and
-  so does its comment in `validateMQTTInput`. The tool description and the architecture doc
-  §9 row follow. Draft DoD for (a); `P10-17` rewrites it if it decides (b):
-  1. A fake broker lists `a/b`. A read for `a/b` sends exactly two filters, `<base>/a/b`
-     and `<base>/a/b/availability`, and returns their messages.
-  2. `a//b`, `/a`, `a/` and each collision class the note names → `unsupported` with a
-     reason. No device subscription is sent.
-  3. A `/` name that is not in `bridge/devices` → `ErrNotFound`. Only the `bridge/devices`
-     filter was sent.
-  4. `P10-09` #2 (the exact filter set) still passes, amended only for the levels D-10-12
-     allows.
+- [ ] **`P10-18` · `get_mqtt_messages` applies D-10-12** — F-69
+  D-10-12 decided (a), widen. Rules 2 and 3 (grammar, reserved levels) go into one exported
+  function in `internal/mqtt/topic.go` (`ValidateDeviceName`). `deviceSubscriptions` calls it,
+  so the lock stays with the package that builds and emits the topic (P10-01's MQTT table).
+  `getMQTTMessages` calls it too, before the broker is contacted, in place of today's early
+  `/` check. One function, two callers, no second copy of the grammar. Rule 4 (overlap with
+  another listed device) goes in `deviceListed` in `internal/mcp/mqtt_tools.go`, in the same
+  pass over `bridge/devices` as the membership check. `ErrInvalidDeviceName` is split or
+  reworded so that each failed rule has its own reason. Every reason says renaming the device
+  in Zigbee2MQTT makes it readable, and none echoes the name. The comment in
+  `validateMQTTInput`, the catalog description, and the architecture doc §9 row follow.
+  **DoD:** written red first. The `mcp` cases go through the server.
+  1. A fake broker lists `a/b`. A read for `a/b` sends exactly two device filters,
+     `<base>/a/b` and `<base>/a/b/availability`, and returns their messages.
+  2. Grammar and reserved levels: `a//b`, `/a`, `a/`, `bridge`, `bridge/x`, `Bridge/x`,
+     `x/set`, `x/get/y`, `x/SET`, `x/availability` → `unsupported`, with a reason that names
+     the rule and does not contain the name. The broker is never contacted (the fake records
+     no connection). `set/x` and `get` (a first level only) are accepted by the grammar.
+  3. Overlap: the list holds `a` and `a/b`, and a read for `a/b` → `unsupported`. The list holds
+     `x` and `x/availability`, and a read for `x` → `unsupported`. In both cases only the
+     `bridge/devices` filter was sent.
+  4. A grammar-valid `/` name that is not in `bridge/devices` → `ErrNotFound`. Only the
+     `bridge/devices` filter was sent.
+  5. `internal/mqtt` unit test: `deviceSubscriptions` refuses each rule-2/3 case from #2 on its
+     own, without the `mcp` layer, so the lock holds for any caller.
+  6. `P10-09` #2 (the exact filter set) still passes, amended only for the multi-level names
+     D-10-12 allows.
 
   `make check` green.
 

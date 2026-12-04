@@ -91,3 +91,8 @@ three. `defer`s re-triaged, unchanged: no trigger fired (F-43 is re-triaged insi
 Read Zigbee2MQTT 2.14.4 (commit 11eb3b1) in source; note `docs/research/2026-12-04-z2m-friendly-names.md`. No Pi observation.
 **Surprise:** validation has no reserved words; the get/set regex excludes only `bridge/`, so `bridge/state` or `x/set` are legal names that collide.
 **Left open:** the rest of `bridge/info`'s settings copy was not audited for sensitive fields.
+
+### 2026-12-04 · P10-17
+D-10-12 recorded: widen to `/` names under four rules (list membership, grammar, reserved levels, no overlap with another listed device); grammar, §4 T15 and `P10-18`'s DoD amended.
+**Surprise:** the risk is not reach (filters stay exact and under the ACL) but misattribution; the bare single-level name `bridge`, allowed today, falls to the same rule.
+**Left open:** group-name collisions (`bridge/groups` is outside the filter set) — F-73 `defer`.
