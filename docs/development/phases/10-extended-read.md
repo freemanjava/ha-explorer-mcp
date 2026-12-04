@@ -345,11 +345,6 @@ overturn them at review.
   `bridge/info` and `x/set`. Also rejected: deciding a collision from a message's payload
   shape, which branches on HA data (rule 6, T2).
 
-## Tasks
-
-Ordered in `NEXT.md`. Each tool box moves the catalog count, the architecture doc §9
-row and the README list with it, as Phase 09 did.
-
 - [x] **D-10-13 — Read-only rests on the encoder alone; no broker-side second layer** — owner, 2026-12-04 `P10-21` (F-66)
   Evidence: `docs/research/2026-12-04-mosquitto-acl.md` (App 7.1.3, source and Pi). The Mosquitto App's `http`
   backend answers `/superuser` and `/acl` with 200, so a custom `acl_file` is never reached: a login limited to
@@ -366,6 +361,50 @@ row and the README list with it, as Phase 09 did.
   `mqtt.MaxListen` is 30 s; the HTTP write timeout derives from `LongestDeadline()`.
   **Rejected:** capping the window at 8 s (the cheaper line, but unusable for a by-hand
   trigger). Evidence: `docs/research/2026-12-04-extended-read-on-pi.md`.
+
+- [x] **D-10-14 — A card's entities are read wherever its config names one; what cannot be read is marked, not guessed** — agent, 2026-12-04 `plan` (F-68, F-74, F-75, F-76)
+  Evidence: `docs/research/2026-12-04-button-card-shapes.md` (`P10-19`). On the install that raised F-68, no
+  card inherits an entity from a template. The six cards without `entity` name entities in `triggers_update` (3),
+  in `states['…']` inside a `variables` JavaScript template (1), or not at all (2). A further 33 button-cards sit
+  in popups under `tap_action`, which the mapper never walks. `!include` arrives expanded: Core's YAML loader
+  resolves it before the config reaches the WebSocket. That was observed indirectly in `P10-04`: the 141 KB
+  template library that `!include_dir_merge_named` pulls in arrives in the config. **Decision:**
+  1. *Entity keys anywhere in a card's own keys.* Up to `maxScanDepth`, the keys `entity`, `entity_id`,
+     `entities` and `triggers_update` contribute to the card's `Entities`. Each takes a string or a list, and
+     `entities` rows are read as they are today. Only a string that matches the entity-id grammar counts.
+     `triggers_update: all` and any other non-id string are withheld, as now. This covers F-75's
+     `triggers_update` class, action targets (`tap_action.target.entity_id`) and `more-info` entities.
+  2. *Nested cards through `card` / `cards`.* A `card` or `cards` key found anywhere inside a card's other keys
+     is walked as that card's `Children`, under `maxCardDepth` and `maxCards`. That covers an action's popup
+     and button-card `custom_fields` (F-74). If a popup's root card sits under another key (`popup`, or
+     browser_mod's `content`), its entity keys go to the parent card by rule 1, and only the cards under its
+     own `cards` become children. No plugin's path is named.
+  3. *Unresolved marker.* Each card gets `Unresolved`: a sorted, de-duplicated list from a closed vocabulary.
+     `javascript` means a `[[[ … ]]]` string was found in the card's own keys. `jinja` means a `{{` / `{%`
+     string was found there. `template_ref` means a `template` key names a library entry the mapper does not
+     read. Children carry their own markers. The dashboard gains `UnresolvedCards`, the count of cards with a
+     marker. The vocabulary is written by the mapper, never taken from HA, so it ships under every profile.
+  4. *`[[[ … ]]]` is a template, as D-10-6 already says* (F-76). It goes to `Templates`, so it is returned
+     only under `allow`, and withheld and counted under `mask` and `deny`. Today the code counts it as free
+     text, which drifted from D-10-6.
+  5. *`Entities` is `[]` when a card names none*, never `null`, through the privacy copy as well.
+  **Rejected:** (a) resolving `button_card_templates`, which was the draft's item 1. Nothing of that kind was
+  observed on the install that raised F-68. The library is a top-level key that D-10-6 counts and does not read,
+  and `template_ref` already tells the reader the card may take more entities from it. Reopen if a
+  template-inherited entity is ever observed. (b) Pulling ids out of `states['…']` in JavaScript with a regex.
+  It is incomplete by construction (computed keys, `hass.states`), and it would make the mapper parse untrusted
+  code. The marker says "may name more" honestly. (c) Mapping any object with a `type` token as a card. That
+  would catch card features, header and footer rows, and badges, and pad `CardCount` with things that are not
+  cards. (d) Reporting unresolved cards through `partial`. `partial` means the payload had the wrong shape. A
+  well-formed template would set it on nearly every button-card dashboard and hide the real shape errors.
+  (e) Naming plugin paths such as `browser_mod.data.content`. They break across plugin versions, and rules 1
+  and 2 cover them without naming any plugin.
+
+## Tasks
+
+Ordered in `NEXT.md`. Each tool box moves the catalog count, the architecture doc §9
+row and the README list with it, as Phase 09 did.
+
 - [x] **`P10-01` · Security review of the new read surface; ADR-014** 🧠 (D-10-1, D-10-2, D-10-3, D-10-5, D-10-8)
   Document-only review, before any code. Architecture doc §4 gains the threats this
   phase adds: the `manager`-role token's blast radius, log and dashboard text as a T2
@@ -777,21 +816,62 @@ row and the README list with it, as Phase 09 did.
   and one synthetic example of each. No real id or name is in it. Each class is marked
   observed, or documented only.
 
-- [ ] **`P10-20` · Lovelace mapper: resolvable button-card entities, and "could not map" told apart from "none"** `needs-plan` — F-68, F-74, F-75
-  The change goes in `internal/ha/lovelace/map.go` (`walker.card`, `walker.entity`). That is
-  where card keys are interpreted (D-10-6), and the change is additive only. The model gains
-  one field in `internal/model/dashboard.go`: a per-card marker that an entity key was
-  present but could not be resolved. The `get_dashboard` output schema and its schema test
-  follow. Draft DoD. If `P10-19`'s note shows a class this does not cover, stop and route to
-  `plan`; do not widen here.
-  1. A card whose `template` names a `button_card_templates` entry with a literal `entity`
-     maps to that entity. This holds only for templates the dashboard defines, nested to a
-     bounded depth (a named constant), and a template cycle ends in `partial`, not a hang.
-  2. A card whose entity key is a JavaScript template or not a string carries the
-     unresolved marker, and the dashboard's `partial_reason` counts it. The template text is
-     never returned under any profile: it is not Jinja, and D-09-6 is not widened here.
-  3. A card with no entity key carries `entities: []`, never `null`, and no marker.
-  4. All fixtures are synthetic and named for the classes in the note.
+- [ ] **`P10-20` · Lovelace mapper: entities wherever a card names one, popups as children** (D-10-14 rules 1–2) — F-74, F-75
+  Re-planned 2026-12-04. The draft resolved template-inherited entities, a class that `P10-19` observed zero
+  times (F-75); that draft is superseded and not to be built. The home is `internal/ha/lovelace/map.go`.
+  `walker.scan` learns which card it is scanning for when it is called from `walker.card`. Under that card it
+  routes the four entity keys of rule 1 to `walker.entity`/`walker.entityList`, and it walks a `card`/`cards`
+  key as `Children` through `walker.cards(…, depth+1)`, so `maxCardDepth` and `maxCards` bound it. View-level
+  and section-level scans are unchanged. No model change and no response field: this box only fills fields
+  that already exist.
+  **DoD:** written red first. Every fixture is synthetic and named for the class it stands for.
+  1. `triggers_update: [a.x, b.y]` puts both ids on the card. `triggers_update: all` and a non-id string add
+     nothing, and are counted in `Withheld`.
+  2. Action entity keys: `tap_action: {action: more-info, entity: a.x}`, a `hold_action.target.entity_id`
+     given as a string and as a list, and `service_data.entity_id` each put their ids on the card.
+  3. Popups and nested cards: a `card` under `tap_action.…` (several levels down), a `cards` list under
+     browser_mod-shaped `tap_action.browser_mod.data.content`, and `custom_fields.f.card` are each mapped as
+     `Children` of the card, with their own types and entities. `CardCount` counts them.
+  4. A popup's root card under a non-`card` key (`popup: {type: …, entity: a.x}`) puts `a.x` on the parent card
+     and adds no child.
+  5. Bounds hold: a nested chain deeper than `maxCardDepth`, or more cards than `maxCards`, sets `Truncated`.
+     So does an entity key below `maxScanDepth`. More than `maxEntitiesPerCard` ids on one card sets
+     `Truncated`. Nothing hangs and nothing panics.
+  6. P10-04 #2 still holds on the new fixtures: no fixture's free text appears in the output (marshal and
+     search).
+  7. Through `getDashboard` under `deny`, a PRIVATE id found only inside a popup is masked and counted in
+     `IdsWithheld`, exactly like a top-level one.
+  8. Existing `lovelace` and `get_dashboard` tests pass, changed only where a fixture already carried one of
+     these keys.
+
+  `make check` green.
+
+- [ ] **`P10-24` · Lovelace: "could not map" told apart from "none"** (D-10-14 rules 3–5) `blocked:P10-20` — F-68, F-76
+  The home is `internal/ha/lovelace/map.go` (`walker.card`, `walker.text`) and `internal/model/dashboard.go`.
+  `DashboardCard` gains `Unresolved []string`, and `Dashboard` gains `UnresolvedCards int`. The vocabulary
+  (`javascript`, `jinja`, `template_ref`) is a set of named constants in `model`. `walker.text` recognises a
+  string that is `[[[ … ]]]` once trimmed as a template (D-10-6). `dashboardPrivacy.cards`/`entities` in
+  `internal/mcp/dashboard_tools.go` keep an empty `Entities` as `[]` and copy `Unresolved`. Both are additive
+  response fields, so this box sets the minor bump that `P10-23` applies. The output type stays `any`, because
+  the card is recursive and there is no output schema to update. The catalog description of `get_dashboard` and
+  the architecture doc §9 row say that a card's `Unresolved` means it may name entities that are not listed.
+  **DoD:** written red first, through the server where it says so. Fixtures are synthetic and follow
+  `P10-19`'s classes.
+  1. Through the server: a card with no entity key and no marker serializes `"Entities":[]` and no
+     `Unresolved`, under each of the three profiles.
+  2. A card whose `variables` holds `[[[ return states['a.x'] ]]]` carries `Unresolved: ["javascript"]` and
+     no entity from that text. Under `allow` the text is in `Templates`. Under `mask` and `deny` it is absent and
+     counted in `TemplatesWithheld` (D-10-6, D-09-6).
+  3. `template: footer` gives `["template_ref"]`. A `{{ … }}` string gives `["jinja"]`. A card with all three
+     gives `["javascript", "jinja", "template_ref"]`, sorted, once each. A marker found inside a child stays on
+     the child.
+  4. `UnresolvedCards` equals the number of cards with a non-empty marker, nested cards included.
+  5. A well-formed fixture full of templates leaves `Partial` false.
+  6. Every marker value belongs to the closed vocabulary (asserted over all fixtures), so no HA text can reach
+     it.
+  7. `P10-19`'s classes map as expected: plain `entity` → its id; `triggers_update` with `template` → its ids
+     plus `template_ref`; `states['…']` in `variables` with `template` → `[]` plus `javascript` and
+     `template_ref`; a navigation button with no template → `[]` and no marker.
 
   `make check` green.
 
@@ -824,18 +904,20 @@ row and the README list with it, as Phase 09 did.
   **DoD:** `grep -n -i 'acl' docs/INSTALL.md` finds only the honest statement; the test of `P10-10` #4 (if it asserts the
   ACL text) is adjusted to the new wording. `make check` green.
 
-- [ ] **`P10-23` · Observe on the Pi and set the version** `live-verify` `blocked:P10-20,P10-22`
+- [ ] **`P10-23` · Observe on the Pi and set the version** `live-verify` `blocked:P10-20,P10-22,P10-24`
   Deploy the build. Record:
   - what `get_mqtt_messages` answers for the device whose name has `/`, as D-10-12 says it
     should;
-  - for `get_dashboard` on the default dashboard, the count of button-cards with entities,
-    with the unresolved marker, and with none, against `P10-19`'s counts;
+  - for `get_dashboard` on the default dashboard: how many button-cards have entities, how many carry each
+    `Unresolved` token, and how many have neither, against `P10-19`'s counts; and how many button-cards are
+    mapped as popup children, against the note's 33 (D-10-14 rule 2: `!include` arrives expanded);
   - that `get_mqtt_messages` still reads with the login as §5 now describes it (no ACL, D-10-13).
 
-  Set `addon/config.yaml` to `1.3.0`, because `P10-20` adds a response field, which is a
-  minor change. If `P10-20` closed without one, set `1.2.1`. The README drift test follows.
+  Set `addon/config.yaml` to `1.3.0`, because `P10-24` adds response fields, which is a
+  minor change. If `P10-24` closed without them, set `1.2.1`. The README drift test follows.
   **DoD:** the findings are appended to `docs/research/2026-12-04-extended-read-on-pi.md`,
-  ids withheld. The observed answers match D-10-12 and `P10-20`'s DoD. Version set.
+  ids withheld. The observed answers match D-10-12, D-10-14 and the DoDs of `P10-20` and `P10-24`.
+  Version set. If the popup count falls well short of 33, file a finding; do not widen the mapper here.
   `make check` green.
 
 ## Phase Definition of Done

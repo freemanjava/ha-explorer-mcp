@@ -1363,7 +1363,7 @@ is a change to D-05-3 and wants its own decision.
 **What:** On the Pi's default dashboard (`1.2.0-rc1`, all three profiles) several `custom:button-card` entries come back with `Entities: null` and no children, next to others that carry one entity. The entity is probably set through a template or a nested key the mapper does not read. By observation only; the card config was not inspected.
 **Impact:** a card naming a stale or removed entity through that route is invisible to the tool, which is its stated purpose. `null` reads as "names none", not "could not map".
 **Triage:** `queue-next`
-**Outcome:** planned 2026-12-04: `P10-19` (verify the card shapes), `P10-20` (mapper: resolve template-inherited entities, mark unresolved, `[]` not `null`), `P10-23` (observed on the Pi). Closes when `P10-23` closes.
+**Outcome:** planned 2026-12-04: `P10-19` (verify the card shapes), `P10-20` (mapper: resolve template-inherited entities, mark unresolved, `[]` not `null`), `P10-23` (observed on the Pi). Closes when `P10-23` closes. Re-planned 2026-12-04 (`plan`, D-10-14) after `P10-19`: `P10-20` reads entity keys wherever a card names one, `P10-24` adds the `Unresolved` marker and `[]`; closes with `P10-23`.
 
 ### F-69 · Zigbee2MQTT names containing `/` cannot be read by `get_mqtt_messages` · 2026-12-04
 **Kind:** `scope`
@@ -1405,11 +1405,32 @@ is a change to D-05-3 and wants its own decision.
 **What:** `internal/ha/lovelace/map.go` reads only `entity`, `entities`, `card` and `cards`. On the Pi's YAML-mode default dashboard, 33 `custom:button-card` lines sit in 16 popup files loaded with `!include` under `tap_action` (`docs/research/2026-12-04-button-card-shapes.md`). Whether Core's WebSocket config carries them expanded was inferred, not observed.
 **Impact:** entities named only inside popups are invisible to `get_dashboard`, which is its stated purpose; no marker says so.
 **Triage:** `queue-next`
-**Outcome:** to be settled by the re-plan of `P10-20` (F-75).
+**Outcome:** re-planned 2026-12-04 (`plan`, D-10-14 rule 2): `card`/`cards` found anywhere in a card's keys are walked as children; `!include` arrives expanded (observed indirectly in `P10-04`). Became `P10-20`; `P10-23` counts the popup cards against the note's 33. Closes with `P10-23`.
 
 ### F-75 · `P10-20`'s draft DoD targets a class the owner's dashboard does not have · 2026-12-04
 **Kind:** `inconsistency`
 **What:** `P10-19` observed 0 cards inheriting an entity from a template. The six cards without `entity` name entities in `triggers_update` (3), in `states['…']` literals inside `variables` (1), or none (2). `P10-20` item 1 resolves template-inherited entities and says to stop when the note shows an uncovered class.
 **Impact:** building `P10-20` as drafted changes nothing on the install that raised F-68.
 **Triage:** `queue-next`
-**Outcome:** `plan` re-writes `P10-20` (with F-74) before it is worked; `P10-23` closes F-68, F-74 and F-75.
+**Outcome:** `plan` (2026-12-04) superseded the draft with D-10-14: `P10-20` (entity keys incl. `triggers_update`, popups) and `P10-24` (marker, `[]`); template inheritance rejected, nothing observed to resolve. Closes with `P10-23`.
+
+### F-76 · D-10-6 calls `[[[ … ]]]` a template, but the mapper counts it as free text · 2026-12-04
+**Kind:** `inconsistency`
+**What:** D-10-6 (phase 10 Decisions) routes Jinja and button-card `[[[ … ]]]` strings to `untrusted_template` under `allow`. `walker.text` (`internal/ha/lovelace/map.go`) recognises only `{{` / `{%`, so a JavaScript template is counted in `Withheld`. `P10-04`'s DoD said "template strings", not which kinds. `P10-20`'s superseded draft said JavaScript text never ships, which contradicted D-10-6.
+**Impact:** under `allow`, the reader cannot see the JavaScript that decides which entities a button-card shows. No leak: the drift withholds more than the decision allows, not less.
+**Triage:** `queue-next`
+**Outcome:** D-10-14 rule 4 restates D-10-6. Became `P10-24` (2026-12-04 `plan`). Closes when `P10-24` closes.
+
+### F-77 · Named YAML-mode dashboards are refused while the YAML-mode default is served · 2026-12-04
+**Kind:** `inconsistency`
+**What:** `Reader.checkReadable` (`internal/ha/lovelace/reader.go`) answers `ErrUnsupported` for a named dashboard whose mode is not `storage`, with the reason "its config is a file this server does not read". The default dashboard skips that check. On the Pi it is in YAML mode, and Core serves it through the same `lovelace/config` command, already parsed (`P10-12`, `P10-19`). Reading Core's source suggests that a named YAML dashboard is served the same way. That was not observed.
+**Impact:** an install with a YAML-mode named dashboard gets `unsupported` for it, with a reason that misleads: Core reads the file, this server never does. Rule 7 holds, because nothing is fabricated. This is not seen on the owner's install, whose named dashboard is in UI mode.
+**Triage:** `defer`
+**Outcome:** re-triage if a YAML-mode named dashboard is wanted. Run `verify` first, to see that `lovelace/config` with its `url_path` serves it.
+
+### F-78 · A view's badges name entities the mapper does not read · 2026-12-04
+**Kind:** `scope`
+**What:** `walker.view` scans every key other than `path`, `type`, `cards` and `sections` as text. A view's `badges` (`[{type: entity, entity: a.x}]` or bare ids) therefore count in `Withheld`, and no entity id comes out of them. D-10-14 covers card keys only.
+**Impact:** an entity named only in a view badge does not appear in `get_dashboard`, so a stale badge is not visible. The size is unknown: the owner's dashboards were not counted for badges.
+**Triage:** `defer`
+**Outcome:** re-triage if `P10-23` or a user shows a stale badge. A fix gives `DashboardView` its own `Entities`.
