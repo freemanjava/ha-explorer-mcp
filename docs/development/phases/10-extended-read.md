@@ -317,7 +317,7 @@ row and the README list with it, as Phase 09 did.
   back to a line break or whitespace at `MaxTextBytes` (128 KiB), so no secret's head survives
   the cut. ANSI is stripped and UTF-8 repaired before matching (`P10-02`).
 
-- [ ] **`P10-04` · Lovelace reader and mapper** (D-10-6) `blocked:P10-02`
+- [x] **`P10-04` · Lovelace reader and mapper** (D-10-6) `blocked:P10-02`
   `internal/ha/lovelace/`: a `DashboardReader` interface, mapping to
   `internal/model/dashboard.go`. The gateway WebSocket allow-list gains exactly
   `P10-01`'s read commands.
@@ -334,6 +334,15 @@ row and the README list with it, as Phase 09 did.
   6. A malformed payload maps partial, no panic.
 
   `make check` green.
+  **As built (2026-12-04):** F-60 verified first: `url_path` selects a dashboard (2 of 3 answers
+  differ). `internal/ha/lovelace` holds `MapConfig`, `MapResources` and `Reader`; the three reads
+  and `LovelaceConfigCommand` (`force` pinned false) sit in `internal/ha/lovelace_commands.go`.
+  Top-level keys other than `views` and `strategy` are counted, not read, so a plugin's 141 KB
+  template library neither bloats the output nor fills `Templates`. A `sections` view's cards are
+  flattened into the view. A strategy-only dashboard maps `Strategy` with no views, not empty.
+  `Dashboard` checks the `url_path` grammar, then the list, before any config frame: unknown or
+  ungrammatical is `ErrNotFound`; YAML mode and HA's `config_not_found` are `ErrUnsupported`.
+  `Resources` also returns `partial`, so a dropped entry is not read as absent.
 
 - [ ] **`P10-05` · Tool `get_dashboard`** (D-10-4, D-10-6, D-10-3) `blocked:P10-03,P10-04`
   `internal/mcp/dashboard_tools.go`, plus a catalog row. The response carries provenance

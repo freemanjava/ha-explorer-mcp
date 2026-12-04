@@ -14,3 +14,8 @@ Probes in `cmd/spike` (`SPIKE_EXTENDED=1`), research file and invented fixtures;
 `internal/policy/text.go` (categories, D-10-3 decision table, overlap rank, shape and registry-name classifier) and `internal/redact/text.go` (`TextScrubber`: cap, ANSI strip, process-stable HMAC tokens, per-category counts).
 **Surprise:** the box assumed `redact` already had a per-process token. It had only per-response ones, so the HMAC token is new. Whole-text regexp passes cost 78 ms per 128 KiB, and running patterns only on keyword hits and address-character runs brought that to 13 ms. Under `-race` the IPv6 pattern is about 25 times slower, so the time-bound test scales its budget by a race build tag.
 **Left open:** a one-character name or secret masks every standalone occurrence (F-61). `std::x` and `[::]` read as IPv6 and get masked (F-62). Both `defer`.
+
+### 2026-12-04 · P10-04
+`internal/ha/lovelace` (`MapConfig`, `MapResources`, `Reader`), `model/dashboard.go`, three allow-listed reads plus `LovelaceConfigCommand`. Spike now tries every `url_path`.
+**Surprise:** F-60 was the probe's blind spot, not a bug: only the first `url_path` was tried, and it equals the default. Of three, one is 20 KB with `sections` views and no top-level cards, one is 27 bytes (`strategy` only).
+**Left open:** the non-admin answer for the Lovelace commands is still unobserved; `get_dashboard` (`P10-05`) maps it to `unsupported` by `ErrUnsupported`.

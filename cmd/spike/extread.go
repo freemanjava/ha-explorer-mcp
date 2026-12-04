@@ -100,16 +100,26 @@ func pickRunningAddonSlug(decoded any) string {
 	return ""
 }
 
-// firstDashboardURLPath picks a non-default dashboard to read, if any exists.
-func firstDashboardURLPath(decoded any) string {
+// dashboardURLPaths lists every non-default dashboard's url_path, in list
+// order: F-60 needs every one tried, not the first.
+func dashboardURLPaths(decoded any) []string {
 	list, _ := decoded.([]any)
+	var paths []string
 	for _, d := range list {
 		m, _ := d.(map[string]any)
 		if p, _ := m["url_path"].(string); p != "" {
-			return p
+			paths = append(paths, p)
 		}
 	}
-	return ""
+	return paths
+}
+
+// renderURLPathVerdict states F-60's answer without printing any config.
+func renderURLPathVerdict(tried, differing int) string {
+	if differing == 0 {
+		return fmt.Sprintf("All %d `url_path` answers are identical to the default: `url_path` was ignored, or every one names the default dashboard.", tried)
+	}
+	return fmt.Sprintf("%d of %d `url_path` answers differ from the default: `url_path` selects a dashboard.", differing, tried)
 }
 
 // probeLovelace asks the three commands P10-04 would allow-list: which
@@ -125,15 +135,25 @@ func probeLovelace(ctx context.Context, out *report, conn *websocket.Conn, ids *
 	reportLovelaceConfig(out, red, "`lovelace/config` (default dashboard)", def, defErr)
 
 	if err == nil && list.status == "OK" {
-		if path := firstDashboardURLPath(list.decoded); path != "" {
+		paths := dashboardURLPaths(list.decoded)
+		if len(paths) == 0 {
+			out.writef("No dashboard with a `url_path` exists; no second `lovelace/config` call was made.\n\n")
+		}
+		tried, differing := 0, 0
+		for i, path := range paths {
 			other, otherErr := wsCall(ctx, conn, ids, map[string]any{"type": "lovelace/config", "url_path": path, "force": false})
-			reportLovelaceConfig(out, red, "`lovelace/config` (one `url_path` dashboard)", other, otherErr)
-			if defErr == nil && otherErr == nil && def.status == "OK" && other.status == "OK" {
-				out.writef("The two answers are identical: `%t` (identical means `url_path` was ignored or both name the same dashboard).\n\n",
-					sameJSON(def.decoded, other.decoded))
+			// The url_path is the owner's own data; name each dashboard by position.
+			reportLovelaceConfig(out, red, fmt.Sprintf("`lovelace/config` (`url_path` dashboard #%d)", i+1), other, otherErr)
+			if otherErr != nil || other.status != "OK" || defErr != nil || def.status != "OK" {
+				continue
 			}
-		} else {
-			out.writef("No dashboard with a `url_path` exists; the second `lovelace/config` call was skipped.\n\n")
+			tried++
+			if !sameJSON(def.decoded, other.decoded) {
+				differing++
+			}
+		}
+		if tried > 0 {
+			out.writef("%s\n\n", renderURLPathVerdict(tried, differing))
 		}
 	}
 
