@@ -116,3 +116,8 @@ Note `docs/research/2026-12-04-mosquitto-acl.md`: read App 7.1.3 / Mosquitto 2.1
 `walker.scan` now carries a card scope (nil at view/section level): entity keys of D-10-14 rule 1 go to the card at any depth, `card`/`cards` of the right shape become `Children` (rule 2), so popups, action targets and `custom_fields` are mapped without naming a plugin.
 **Surprise:** a stack as a popup root contributes only its `cards` as children; its own keys go to the parent, so the child count is one less than a naive reading.
 **Left open:** `Entities` is still `null` for a card naming none, no `Unresolved` marker (`P10-24`).
+
+### 2026-12-04 · P10-24
+`cardScope` now holds a marker set; `walker.text` takes the scope, recognises `[[[ ]]]` as a template and marks `javascript`/`jinja`, and a card's `template` key marks `template_ref`. `markUnresolved` sorts the set and bumps `UnresolvedCards`; `dashboardPrivacy.entities` returns `[]` for a card naming none.
+**Surprise:** a `defer` to settle the marker would have been lost: `card()` returns a copy of the local before deferred code runs, so the call is explicit.
+**Left open:** observing it on the Pi (`P10-23`); the minor version bump (`1.3.0`) is applied there.

@@ -304,7 +304,7 @@ Public tools should express the engineer’s task, not mirror upstream endpoints
 | 18     | get_automation_traces      | Execution evidence; compatibility-sensitive adapter.                               |
 | 19     | list_repairs               | Native Home Assistant Repairs/issues.                                              |
 | 20     | list_apps                  | Supervisor App inventory/state when permitted.                                     |
-| 21     | get_dashboard              | One Lovelace dashboard as structure plus frontend resources; free text withheld (D-10-4, D-10-6). |
+| 21     | get_dashboard              | One Lovelace dashboard as structure plus frontend resources; free text withheld (D-10-4, D-10-6); a card's `Unresolved` marks templates not evaluated, so it may name unlisted entities (D-10-14). |
 | 22     | get_logs                   | The latest lines of one log (Core, Supervisor, host, App), scrubbed, in untrusted_text (D-10-4, D-10-3). |
 | 23     | get_mqtt_messages          | Retained state and availability of one Zigbee2MQTT device, scrubbed, in untrusted_text (D-10-4, D-10-3). A name with `/` is read unless a level is empty or reserved or another listed device overlaps it; then `unsupported` with the rule (D-10-12). |
 | 24     | analyze_entity_health      | Composite deterministic entity health analysis.                                    |

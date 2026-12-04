@@ -499,3 +499,127 @@ func TestMapConfig_NestedFixtures_NoFreeTextInOutput(t *testing.T) {
 		}
 	}
 }
+
+// P10-24 #2: a [[[ ]]] string is a template (D-10-6) and marks its card
+// "javascript"; no entity is read out of its text.
+func TestMapConfig_JavaScriptTemplate_IsTemplateAndMarksCard(t *testing.T) {
+	const js = `[[[ return states['a.x'].state ]]]`
+	d, c := oneCard(t, `{"type":"custom:button-card","variables":{"v":"`+js+`"}}`)
+	if !slices.Equal(c.Unresolved, []string{model.UnresolvedJavaScript}) {
+		t.Fatalf("Unresolved = %v", c.Unresolved)
+	}
+	if len(c.Entities) != 0 {
+		t.Errorf("entity mined from template text: %v", c.Entities)
+	}
+	if len(d.Templates) != 1 || d.Templates[0].Text != js || d.Templates[0].Key != "v" {
+		t.Errorf("Templates = %+v", d.Templates)
+	}
+	if d.Withheld != 0 {
+		t.Errorf("template counted as free text: Withheld = %d", d.Withheld)
+	}
+}
+
+// P10-24 #3: the three markers, sorted, once each; a child keeps its own.
+func TestMapConfig_Unresolved_ClosedVocabulary_SortedOncePerCard(t *testing.T) {
+	_, c := oneCard(t, `{"type":"custom:button-card","template":"footer",
+	  "label":"{{ 1 }}","name":"{% if x %}y{% endif %}","variables":{"a":"[[[ return 1 ]]]","b":["[[[ return 2 ]]]"]}}`)
+	if want := []string{"javascript", "jinja", "template_ref"}; !slices.Equal(c.Unresolved, want) {
+		t.Fatalf("Unresolved = %v, want %v", c.Unresolved, want)
+	}
+
+	_, c = oneCard(t, `{"type":"custom:button-card","template":"footer"}`)
+	if !slices.Equal(c.Unresolved, []string{"template_ref"}) {
+		t.Errorf("template ref: %v", c.Unresolved)
+	}
+	_, c = oneCard(t, `{"type":"custom:button-card","template":["a","b"]}`)
+	if !slices.Equal(c.Unresolved, []string{"template_ref"}) {
+		t.Errorf("template list: %v", c.Unresolved)
+	}
+	_, c = oneCard(t, `{"type":"tile","label":"{{ states('a.x') }}"}`)
+	if !slices.Equal(c.Unresolved, []string{"jinja"}) {
+		t.Errorf("jinja: %v", c.Unresolved)
+	}
+
+	_, c = oneCard(t, `{"type":"vertical-stack","cards":[{"type":"tile","entity":"a.x","label":"{{ 1 }}"}]}`)
+	if len(c.Unresolved) != 0 || len(c.Children) != 1 || !slices.Equal(c.Children[0].Unresolved, []string{"jinja"}) {
+		t.Errorf("child marker: parent %v child %+v", c.Unresolved, c.Children)
+	}
+}
+
+// P10-24 #1, #4: a card with nothing to mark has no marker, and the dashboard
+// counts the cards that do, nested ones included.
+func TestMapConfig_UnresolvedCards_CountsMarkedCardsIncludingNested(t *testing.T) {
+	d := mapJSON(t, `{"views":[{"cards":[
+	  {"type":"tile","entity":"a.x"},
+	  {"type":"custom:button-card","template":"t"},
+	  {"type":"grid","cards":[{"type":"tile","label":"{{ 1 }}"},{"type":"tile","entity":"b.y"}]}]}]}`)
+	if d.UnresolvedCards != 2 {
+		t.Errorf("UnresolvedCards = %d, want 2", d.UnresolvedCards)
+	}
+	if got := d.Views[0].Cards[0].Unresolved; got != nil {
+		t.Errorf("plain card marker = %v", got)
+	}
+	if strings.Contains(marshal(t, d.Views[0].Cards[0]), "Unresolved") {
+		t.Errorf("plain card serializes a marker: %s", marshal(t, d.Views[0].Cards[0]))
+	}
+}
+
+// P10-24 #5: templates are well-formed input, not a shape error.
+func TestMapConfig_TemplateHeavyDashboard_NotPartial(t *testing.T) {
+	d := mapJSON(t, `{"views":[{"cards":[
+	  {"type":"custom:button-card","template":"t","variables":{"v":"[[[ return states['a.x'] ]]]"},"label":"{{ 1 }}"}]}]}`)
+	if d.Partial {
+		t.Errorf("Partial set: %s", d.PartialReason)
+	}
+}
+
+// P10-24 #6: no HA text reaches a marker; every value is a model constant.
+func TestMapConfig_Unresolved_ValuesAreFromTheVocabulary(t *testing.T) {
+	allowed := []string{model.UnresolvedJavaScript, model.UnresolvedJinja, model.UnresolvedTemplateRef}
+	for _, body := range []string{
+		freeTextConfig,
+		`{"views":[{"cards":[{"type":"custom:button-card","template":"SECRET-REF","label":"[[[ SECRET-JS ]]]","name":"{{ SECRET-J }}"}]}]}`,
+	} {
+		d := mapJSON(t, body)
+		var walk func(cs []model.DashboardCard)
+		walk = func(cs []model.DashboardCard) {
+			for _, c := range cs {
+				for _, u := range c.Unresolved {
+					if !slices.Contains(allowed, u) {
+						t.Errorf("marker %q is outside the vocabulary", u)
+					}
+				}
+				walk(c.Children)
+			}
+		}
+		for _, v := range d.Views {
+			walk(v.Cards)
+		}
+		if strings.Contains(marshal(t, d), "SECRET-REF") {
+			t.Errorf("template name reached the output: %s", marshal(t, d))
+		}
+	}
+}
+
+// P10-24 #7: the classes P10-19 observed on the install that raised F-68.
+func TestMapConfig_ObservedButtonCardClasses(t *testing.T) {
+	_, c := oneCard(t, `{"type":"custom:button-card","entity":"a.x"}`)
+	if !sameIDs(c.Entities, "a.x") || len(c.Unresolved) != 0 {
+		t.Errorf("plain entity: %v %v", c.Entities, c.Unresolved)
+	}
+
+	_, c = oneCard(t, `{"type":"custom:button-card","template":"t","triggers_update":["a.x","b.y"]}`)
+	if !sameIDs(c.Entities, "a.x", "b.y") || !slices.Equal(c.Unresolved, []string{"template_ref"}) {
+		t.Errorf("triggers_update: %v %v", c.Entities, c.Unresolved)
+	}
+
+	_, c = oneCard(t, `{"type":"custom:button-card","template":"t","variables":{"v":"[[[ return states['a.x'].state ]]]"}}`)
+	if len(c.Entities) != 0 || !slices.Equal(c.Unresolved, []string{"javascript", "template_ref"}) {
+		t.Errorf("states in variables: %v %v", c.Entities, c.Unresolved)
+	}
+
+	_, c = oneCard(t, `{"type":"custom:button-card","tap_action":{"action":"navigate","navigation_path":"/x"}}`)
+	if len(c.Entities) != 0 || len(c.Unresolved) != 0 {
+		t.Errorf("navigation button: %v %v", c.Entities, c.Unresolved)
+	}
+}

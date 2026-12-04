@@ -846,7 +846,7 @@ row and the README list with it, as Phase 09 did.
 
   `make check` green.
 
-- [ ] **`P10-24` · Lovelace: "could not map" told apart from "none"** (D-10-14 rules 3–5) — F-68, F-76
+- [x] **`P10-24` · Lovelace: "could not map" told apart from "none"** (D-10-14 rules 3–5) — F-68, F-76
   The home is `internal/ha/lovelace/map.go` (`walker.card`, `walker.text`) and `internal/model/dashboard.go`.
   `DashboardCard` gains `Unresolved []string`, and `Dashboard` gains `UnresolvedCards int`. The vocabulary
   (`javascript`, `jinja`, `template_ref`) is a set of named constants in `model`. `walker.text` recognises a
