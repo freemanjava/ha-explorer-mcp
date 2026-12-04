@@ -896,7 +896,7 @@ row and the README list with it, as Phase 09 did.
   observed. The rollback steps are in it, and so is the exact ACL text applied. No credential
   is in it.
 
-- [ ] **`P10-22` · `INSTALL.md` §5: no ACL, and why** (D-10-13) — F-66
+- [x] **`P10-22` · `INSTALL.md` §5: no ACL, and why** (D-10-13) — F-66
   `docs/INSTALL.md` §5 step 1 loses the ACL block and the "cannot publish" sentence. It says: create a
   login for this App only; the Mosquitto App grants every login every topic, so read-only is enforced by this binary
   having no publish code, not by the broker (D-10-13, note `docs/research/2026-12-04-mosquitto-acl.md`). Nothing
@@ -904,7 +904,7 @@ row and the README list with it, as Phase 09 did.
   **DoD:** `grep -n -i 'acl' docs/INSTALL.md` finds only the honest statement; the test of `P10-10` #4 (if it asserts the
   ACL text) is adjusted to the new wording. `make check` green.
 
-- [ ] **`P10-23` · Observe on the Pi and set the version** `live-verify` `blocked:P10-22,P10-24`
+- [ ] **`P10-23` · Observe on the Pi and set the version** `live-verify`
   Deploy the build. Record:
   - what `get_mqtt_messages` answers for the device whose name has `/`, as D-10-12 says it
     should;

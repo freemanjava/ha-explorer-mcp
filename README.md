@@ -74,7 +74,7 @@ Dashboards
 Logs
 
 - `get_logs` — the latest lines of one log (Core, Supervisor, host or one installed App): secrets stripped under every profile, identifiers masked unless the profile is allow, returned in `untrusted_text`. Read it before restarting anything.
-- `get_mqtt_messages` — the retained state and availability of one Zigbee2MQTT device by friendly name, with an optional live window of up to 30 seconds: secrets stripped under every profile, identifiers and registry names masked unless the profile is allow, returned in `untrusted_text`. Needs the read-only broker options.
+- `get_mqtt_messages` — the retained state and availability of one Zigbee2MQTT device by friendly name, with an optional live window of up to 30 seconds: secrets stripped under every profile, identifiers and registry names masked unless the profile is allow, returned in `untrusted_text`. Needs the broker options.
 
 Analysis — facts, inferences and recommendations kept in separate fields
 

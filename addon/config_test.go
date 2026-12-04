@@ -248,19 +248,22 @@ func TestAddonManifest_MQTTOptions_OptionalAndPasswordMasked(t *testing.T) {
 	}
 }
 
-// TestInstallDocs_MQTTSection_NamesReadOnlyACL guards P10-10 #4: the install
-// guide tells the owner to create a broker user that can only read the base
-// topic.
-func TestInstallDocs_MQTTSection_NamesReadOnlyACL(t *testing.T) {
+// TestInstallDocs_MQTTSection_AdmitsNoBrokerACL guards P10-10 #4 as amended by
+// D-10-13: the install guide names the options, says read-only rests on the
+// binary, and no longer promises an ACL the Mosquitto App ignores.
+func TestInstallDocs_MQTTSection_AdmitsNoBrokerACL(t *testing.T) {
 	raw, err := os.ReadFile("../docs/INSTALL.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(raw)
-	for _, want := range []string{"topic read zigbee2mqtt/#", "mqtt_host", "mqtt_password"} {
+	for _, want := range []string{"mqtt_host", "mqtt_password", "Read-only does not rest on the broker", "D-10-13"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("docs/INSTALL.md lacks %q", want)
 		}
+	}
+	if strings.Contains(text, "topic read zigbee2mqtt/#") {
+		t.Error("docs/INSTALL.md still shows an ACL block the Mosquitto App ignores (D-10-13)")
 	}
 }
 

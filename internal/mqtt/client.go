@@ -3,7 +3,8 @@
 // DISCONNECT and nothing else, and it decodes CONNACK, SUBACK, PUBLISH and
 // PINGRESP; any other packet is a protocol error that closes the connection.
 // There is no PUBLISH encoder in the binary: read-only is a property of what
-// is linked in (ADR-008), with the broker's read-only ACL as the second lock.
+// is linked in (ADR-008). The broker adds no second lock: the Mosquitto App
+// grants every login every topic (D-10-13).
 //
 // It hand-rolls the wire format on purpose. CLAUDE.md's "never hand-roll the
 // wire protocol" is about MCP; any general MQTT client links a Publish method,
