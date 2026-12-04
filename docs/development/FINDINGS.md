@@ -1292,8 +1292,8 @@ is a change to D-05-3 and wants its own decision.
 **Kind:** `idea`
 **What:** A live investigation (dashboard buttons disagreeing with the physical state of a light and a lamp; cleared only by restarting Home Assistant) needed Lovelace config and resources, Zigbee2MQTT logs, Core/Supervisor logs and raw MQTT messages. None are readable through the Observer, by design (gateway deny set, no broker credential), so the only offered route was SSH into the host. The restart then erased the evidence and the root cause was never established.
 **Impact:** The Observer can say *what* is stale but not *why*, which is the half an engineer needs. The workaround (shell access) is strictly worse than a typed, bounded read surface. This is the reading half of a wider ask; the writing half is Phase 07 and a separate owner decision (the owner prefers to build their own write tool later).
-**Triage:** `queue-next`
-**Outcome:** Written up as **Phase 10** (`phases/10-extended-read.md`). Owner answered D-10-1…D-10-3 at the 2026-12-03 `plan`. Became `P10-01`…`P10-12`, all queued; closes `done` with `P10-12`.
+**Triage:** `done`
+**Outcome:** Written up as **Phase 10** (`phases/10-extended-read.md`). Owner answered D-10-1…D-10-3 at the 2026-12-03 `plan`. Became `P10-01`…`P10-15`; closed `done` by `P10-12` (2026-12-04): an F-58-shaped question cites dashboard config, a Zigbee2MQTT log line and an MQTT message.
 
 ### F-59 · Secret scanning does not see commit identity, so a personal email reached the public `main` · 2026-12-03
 **Kind:** `defect`
@@ -1321,7 +1321,7 @@ is a change to D-05-3 and wants its own decision.
 **What:** `P10-03`: the IPv6 shape accepts every form `netip.ParseAddr` does, `::` and `d::` included. Under `mask`/`deny`, `std::vector` becomes `st[masked:ipv6_…]vector` and `listening on [::]:8123` loses its `::`.
 **Impact:** no leak, only over-masking. Such "addresses" name no host. Rare in HA and Zigbee2MQTT logs (Python, Node.js), which seldom print `::`.
 **Triage:** `defer`
-**Outcome:** re-triage on `P10-12`'s observation of real logs. A fix would mask only addresses with at least one non-zero group, plus a boundary rule for a leading word character.
+**Outcome:** re-triaged at `P10-12` (2026-12-04): stays `defer`. A 100-line Zigbee2MQTT log (stack traces, ZCL errors) held no `::` form, so the real-log trigger did not fire. A fix would mask only addresses with at least one non-zero group, plus a boundary rule for a leading word character.
 
 ### F-63 · `get_logs` masks no registry names (D-10-7) · 2026-12-04
 **Kind:** `scope`
@@ -1355,5 +1355,40 @@ is a change to D-05-3 and wants its own decision.
 **Kind:** `defect`
 **What:** `get_mqtt_messages` is `ClassNormalRead` (`internal/mcp/catalog.go:99`), whose deadline is 10 s (`internal/policy/budget.go:76`). The call first reads the device list over one broker connection, then listens for `listen_seconds` (accepted up to `MaxMQTTListenSeconds`, 60) over a second one. On the Pi (`1.2.0-rc1`, `mask`) a call with a 10 s window returned `ha: caller deadline exceeded: mqtt read` (`callerError`, `internal/mqtt/client.go:398`). By reading the code, any window of about 9 s or more cannot finish inside the deadline. Not yet reproduced with a short window or `listen_seconds: 0`.
 **Impact:** a live listen above roughly 9 s returns an error instead of the messages gathered so far, and the tool advertises up to 60 s. Retained-only reads (`listen_seconds: 0`) are unaffected as far as the code shows.
+**Triage:** `done`
+**Outcome:** reproduced on the Pi (window 8 s ok in 8.0–8.5 s; window 10 s `caller deadline exceeded` at 10,002 ms). Owner chose a 30 s window with the tool's own class (2026-12-04): `ClassLiveRead`, 40 s deadline, `MaxListen` 30 s, HTTP write timeout from `LongestDeadline()`. Closed by `P10-12`; numbers in `docs/research/2026-12-04-extended-read-on-pi.md`.
+
+### F-68 · `get_dashboard` returns `entities: null` for many `custom:button-card` cards · 2026-12-04
+**Kind:** `defect`
+**What:** On the Pi's default dashboard (`1.2.0-rc1`, all three profiles) several `custom:button-card` entries come back with `Entities: null` and no children, next to others that carry one entity. The entity is probably set through a template or a nested key the mapper does not read. By observation only; the card config was not inspected.
+**Impact:** a card naming a stale or removed entity through that route is invisible to the tool, which is its stated purpose. `null` reads as "names none", not "could not map".
 **Triage:** `queue-next`
-**Outcome:** to be settled with `P10-12`'s measurements: either the listen cap is lowered below the deadline, or the tool gets a longer deadline (its own class). Not fixed inline.
+**Outcome:** open. Needs the card's raw shape (verify) before a mapper change.
+
+### F-69 · Zigbee2MQTT names containing `/` cannot be read by `get_mqtt_messages` · 2026-12-04
+**Kind:** `scope`
+**What:** a friendly name with `/` is `unsupported` before any subscription (by design: it would build a topic with an extra level). Zigbee2MQTT allows such names, and at least one device on the Pi carries one. The call costs 0 ms and is audited as a success.
+**Impact:** those devices have no MQTT evidence through this tool; users will hit it. No leak.
+**Triage:** `queue-next`
+**Outcome:** open. The answer to settle is whether a name with `/` can be addressed safely (the topic is built inside `internal/mqtt`), or the reason should say so plainly.
+
+### F-70 · The text scrubber masks a protocol key that equals a registry name (`linkquality`) · 2026-12-04
+**Kind:** `inconsistency`
+**What:** under `mask` and `deny`, a message's JSON key `linkquality` came back as `[masked:registry_name_…]` on every message, because the registry holds a name equal to it. Under `allow` the key is intact.
+**Impact:** over-masking only, no leak; a diagnostic reader loses a field name it needs.
+**Triage:** `defer`
+**Outcome:** re-triage if more keys are hit. A fix would skip masking when the match is a JSON object key.
+
+### F-71 · Log text mixes UTC and local time with no zone marker · 2026-12-04
+**Kind:** `inconsistency`
+**What:** App lines carry UTC, Zigbee2MQTT lines carry the local time, and `get_logs` returns both as written. An agent misread the offset twice in the P10-12 session.
+**Impact:** wrong ordering of events across sources. The tool does not guess, by rule 7.
+**Triage:** `defer`
+**Outcome:** a one-line statement in the tool description, or a field naming the source's zone, if it keeps biting.
+
+### F-72 · The audit line writes request parameters (device names, entity ids) in clear · 2026-12-04
+**Kind:** `idea`
+**What:** `{"msg":"audit","tool":"get_mqtt_messages","parameters":{"device":"…"}}`: the App log carries the ids a caller asked about, under every profile. No token is involved (rule 4 holds).
+**Impact:** real ids sit in a log users paste into chats and issues, which the secret-scanning rule treats as a leak path.
+**Triage:** `defer`
+**Outcome:** the owner decides whether parameters belong in the audit under `mask`/`deny`.

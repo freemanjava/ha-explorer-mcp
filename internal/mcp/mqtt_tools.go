@@ -25,7 +25,7 @@ import (
 // rule 2).
 type GetMQTTMessagesInput struct {
 	Device        string `json:"device" jsonschema:"the device's Zigbee2MQTT friendly name, exactly as the bridge lists it"`
-	ListenSeconds int    `json:"listen_seconds,omitempty" jsonschema:"0 (default) reads retained messages only; above 0 also listens live for that many seconds, max 60"`
+	ListenSeconds int    `json:"listen_seconds,omitempty" jsonschema:"0 (default) reads retained messages only; above 0 also listens live for that many seconds, max 30"`
 }
 
 const (

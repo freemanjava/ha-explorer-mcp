@@ -291,6 +291,14 @@ overturn them at review.
 Ordered in `NEXT.md`. Each tool box moves the catalog count, the architecture doc §9
 row and the README list with it, as Phase 09 did.
 
+- [x] **D-10-11 — A live MQTT window may last 30 s, in its own budget class** — owner, 2026-12-04 `P10-12` (F-67)
+  The window cap was 60 s inside a 10 s call deadline, so anything above about 9 s could
+  never finish. The Pi run showed a window of N s taking N + 0.02…0.45 s. The owner asked for
+  30 s because a person triggering a device by hand cannot line up with an 8 s call.
+  `get_mqtt_messages` moves to `ClassLiveRead` (the normal read's limits, 40 s deadline);
+  `mqtt.MaxListen` is 30 s; the HTTP write timeout derives from `LongestDeadline()`.
+  **Rejected:** capping the window at 8 s (the cheaper line, but unusable for a by-hand
+  trigger). Evidence: `docs/research/2026-12-04-extended-read-on-pi.md`.
 - [x] **`P10-01` · Security review of the new read surface; ADR-014** 🧠 (D-10-1, D-10-2, D-10-3, D-10-5, D-10-8)
   Document-only review, before any code. Architecture doc §4 gains the threats this
   phase adds: the `manager`-role token's blast radius, log and dashboard text as a T2
@@ -545,7 +553,7 @@ row and the README list with it, as Phase 09 did.
   per-call registry classifier as `get_logs`. `none_retained` is true when no retained state or availability message
   came back.
 
-- [ ] **`P10-12` · Observe on the Pi, measure, ship v1.2** `live-verify` `blocked:P10-05,P10-08,P10-11,P10-13`
+- [x] **`P10-12` · Observe on the Pi, measure, ship v1.2** `live-verify` `blocked:P10-05,P10-08,P10-11,P10-13`
   Deploy with `manager` and the broker user, and record what Supervisor shows for the
   App's security rating. Re-run an F-58-shaped question (a dashboard button disagreeing
   with a light) and record whether the answer cites dashboard config, a Zigbee2MQTT log
@@ -555,6 +563,9 @@ row and the README list with it, as Phase 09 did.
   **DoD:** `docs/research/2026-12-xx-extended-read-on-pi.md` exists with measured sizes,
   ids withheld. Caps and budget classes cite it. All three tools return non-empty
   evidence under `allow` and the masked form under `deny`. `make check` green.
+  **Done 2026-12-04:** note `docs/research/2026-12-04-extended-read-on-pi.md`; D-10-11 and
+  F-67 (30 s window, `ClassLiveRead`); F-62 re-triaged (stays `defer`); version `1.2.0`;
+  findings F-68…F-72 filed. Not run: a dashboard with template text under `allow`.
 
 - [x] **`P10-13` · Registry name set for the text scrubber** (D-10-7, D-10-9) — F-63, F-61
   New `internal/mcp/names.go` builds the set (D-10-9). `policy.NewTextClassifier` gains the

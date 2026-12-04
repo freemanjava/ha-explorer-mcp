@@ -340,13 +340,13 @@ func TestHTTP_Requests_ShareOneInvocationLimiter(t *testing.T) {
 	}
 }
 
-func TestHTTPServer_WriteTimeout_DerivedFromCompositeDeadline(t *testing.T) {
+func TestHTTPServer_WriteTimeout_DerivedFromLongestDeadline(t *testing.T) {
 	srv := newHTTPServer(http.NotFoundHandler())
-	if srv.WriteTimeout != policy.CompositeDeadline()+writeTimeoutMargin {
-		t.Errorf("WriteTimeout = %v, want composite deadline + %v", srv.WriteTimeout, writeTimeoutMargin)
+	if srv.WriteTimeout != policy.LongestDeadline()+writeTimeoutMargin {
+		t.Errorf("WriteTimeout = %v, want longest deadline + %v", srv.WriteTimeout, writeTimeoutMargin)
 	}
-	if srv.WriteTimeout <= policy.CompositeDeadline() {
-		t.Errorf("WriteTimeout %v does not outlast the composite deadline %v", srv.WriteTimeout, policy.CompositeDeadline())
+	if srv.WriteTimeout <= policy.LongestDeadline() {
+		t.Errorf("WriteTimeout %v does not outlast the longest deadline %v", srv.WriteTimeout, policy.LongestDeadline())
 	}
 	if srv.ReadHeaderTimeout != readHeaderTimeout || srv.ReadTimeout != readTimeout ||
 		srv.IdleTimeout != idleTimeout || srv.MaxHeaderBytes != maxHeaderBytes {

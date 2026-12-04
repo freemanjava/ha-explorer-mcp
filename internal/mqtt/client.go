@@ -38,7 +38,10 @@ const (
 	// has delivered its retained message stops sooner.
 	RetainedWait = time.Second
 	// MaxListen caps a live window (D-10-4's listen_seconds cap is the tool's).
-	MaxListen = 60 * time.Second
+	// 30 s is the owner's choice (2026-12-04, F-67): a person who triggers the
+	// device by hand needs room to do it, and the live budget class's 40 s
+	// deadline outlasts it (docs/research/2026-12-04-extended-read-on-pi.md).
+	MaxListen = 30 * time.Second
 	// MaxMessages caps messages per read; a read that hits it is Truncated.
 	MaxMessages = 100
 	// MaxReadBytes caps payload bytes per read. bridge/devices carries every
