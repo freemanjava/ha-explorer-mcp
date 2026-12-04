@@ -1313,8 +1313,8 @@ is a change to D-05-3 and wants its own decision.
 **Kind:** `defect`
 **What:** `P10-03`: `policy.NewTextClassifier` drops only blank names, and `redact.NewTextScrubber` drops only empty secrets (`internal/policy/text.go`, `internal/redact/text.go`). A device named `1` turns `retry 1 of 3` into `retry [masked:registry_name_…] of 3` under `mask`/`deny`. A one-character broker password `a` turns every `a` into `[redacted]` under every profile, `allow` included.
 **Impact:** no leak: it fails toward hiding more. A log or dashboard text can become unreadable on an installation with a degenerate name or secret. Most likely with short device names (`TV`, `1`). A short secret is unlikely.
-**Triage:** `queue-next`
-**Outcome:** re-triaged `defer` → `queue-next` at the 2026-12-04 `plan`, with F-63. The name half became D-10-9's floor (one rune, or no letter, is dropped) in `P10-13`; closes `done` when `P10-13` closes. The secret half is settled as no change: an exact-value secret must be stripped whatever its length (rule 4).
+**Triage:** `done`
+**Outcome:** re-triaged `defer` → `queue-next` at the 2026-12-04 `plan`, with F-63. The name half became D-10-9's floor (one rune, or no letter, is dropped) in `P10-13`; closes `done` when `P10-13` closes. The secret half is settled as no change: an exact-value secret must be stripped whatever its length (rule 4). closed by `P10-13` (2026-12-04): the floor landed in `policy.NewTextClassifier`; secrets deliberately have none.
 
 ### F-62 · `::` forms read as IPv6, so `std::x` and `[::]` get masked · 2026-12-04
 **Kind:** `defect`
@@ -1327,8 +1327,8 @@ is a change to D-05-3 and wants its own decision.
 **Kind:** `scope`
 **What:** `P10-08` builds the `TextScrubber` with no `TextClassifier` names (`internal/mcp/log_tools.go`, `scrubLines`), so a person, device, entity or area name in a log line passes under `mask` and `deny`. D-10-3 and D-10-7 want them tokenized there. Building the set needs the registry readers (`Options.Inventory`, `Areas`, `States`) and a minimum-length rule (F-61).
 **Impact:** under `mask`/`deny` a name the registry knows reaches the agent in log text. No secret and no address: those are scrubbed. The tool description says only registry-known names are masked, which is currently untrue.
-**Triage:** `queue-next`
-**Outcome:** planned 2026-12-04: became D-10-9 and `P10-13` (builder in `internal/mcp/names.go`, floor in `policy.NewTextClassifier`, wired into `get_logs`; `P10-11` reuses it). `get_dashboard` is not wired: its model holds no free text, and templates ship only under `allow`. Closes `done` when `P10-13` closes.
+**Triage:** `done`
+**Outcome:** planned 2026-12-04: became D-10-9 and `P10-13` (builder in `internal/mcp/names.go`, floor in `policy.NewTextClassifier`, wired into `get_logs`; `P10-11` reuses it). `get_dashboard` is not wired: its model holds no free text, and templates ship only under `allow`. Closes `done` when `P10-13` closes. closed by `P10-13` (2026-12-04): `internal/mcp/names.go` builds the set per call and `get_logs` uses it; `P10-11` reuses it.
 
 ### F-64 · `NEXT.md` does not name the default and stronger models · 2026-12-04
 **Kind:** `inconsistency`

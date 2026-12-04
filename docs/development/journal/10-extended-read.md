@@ -49,3 +49,8 @@ Probes in `cmd/spike` (`SPIKE_EXTENDED=1`), research file and invented fixtures;
 `loadMQTT` reads the five `mqtt_*` options once; no host means disabled with a reason, a wildcard base refuses start. Password joins the redaction secrets. Schema, INSTALL §5 and manifest/docs tests landed.
 **Surprise:** the schema's `str?`/`port?` keys are absent, not empty, when unset, so the defaults (port 1883, base `zigbee2mqtt`) live in code, not in `options:`.
 **Left open:** the client is built but not yet in `mcp.Options` (`P10-11`).
+
+### 2026-12-04 · P10-13
+`internal/mcp/names.go` builds the registry name set per call (nil under `allow`, `ErrUpstreamUnavailable` when unreadable or unwired under `mask`/`deny`); `policy.NewTextClassifier` drops one-rune and letterless names; `get_logs` and its description use it.
+**Surprise:** person entities need no separate read, they are registry entities already; the name set is entity name (original name as fallback), device name and area name.
+**Left open:** `P10-11` must pass the same `registryNames` to its scrubber.

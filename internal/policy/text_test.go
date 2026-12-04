@@ -134,3 +134,22 @@ func hasSpan(text string, spans []TextSpan, want string, cat TextCategory) bool 
 	}
 	return false
 }
+
+// D-10-9's floor: a one-rune name and a name with no letter in it would mask
+// ordinary text ("retry 1 of 3"), so they are dropped. Two-rune names stay.
+func TestNewTextClassifier_Floor_DropsTrivialNames(t *testing.T) {
+	c := NewTextClassifier([]string{"1", "12", "a", "#3", "TV", "李明"})
+	for _, text := range []string{"retry 1 of 3", "a 12 #3 done"} {
+		for _, sp := range c.Classify(text) {
+			if sp.Category == TextRegistryName {
+				t.Errorf("%q: floor name matched %q", text, text[sp.Start:sp.End])
+			}
+		}
+	}
+	if spans := c.Classify("the TV is on"); len(spans) != 1 || spans[0].Category != TextRegistryName {
+		t.Errorf("two-rune name TV: spans = %v, want 1", spans)
+	}
+	if spans := c.Classify("李明 logged in"); len(spans) != 1 {
+		t.Errorf("two-rune CJK name: spans = %v, want 1", spans)
+	}
+}
