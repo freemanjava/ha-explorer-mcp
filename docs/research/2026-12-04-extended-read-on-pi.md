@@ -112,7 +112,7 @@ Core, Supervisor or the host; larger logs (the 500-line maximum).
 
 ## P10-23 — the fixes observed on the Pi (2026-12-04)
 
-App `1.2.0` (built after `P10-20`, `P10-24`, `P10-22`), default profile. Ids and names withheld.
+App `1.2.0` (built after `P10-20`, `P10-24`, `P10-22`), privacy profile `deny` (the App's start line says so; I first wrote "default"). Ids and names withheld.
 Counts below are read by hand from one `get_dashboard` answer (the default dashboard) and are
 approximate to ±1.
 
