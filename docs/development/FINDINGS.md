@@ -1348,8 +1348,8 @@ is a change to D-05-3 and wants its own decision.
 **Kind:** `scope`
 **What:** `INSTALL.md` §5 tells the owner to give the App a read-only Mosquitto login with `topic read zigbee2mqtt/#`. For the `P10-12` Pi run the owner chose (2026-12-04) to create the login **without** the ACL: an `acl_file` on the Mosquitto App may deny every client not listed in it, which could cut off Home Assistant and Zigbee2MQTT. How the Mosquitto App combines its own ACL with a custom one was not verified.
 **Impact:** during the run the login has the broker's default rights, so read-only rests on the binary alone (no PUBLISH encoder, D-10-4), not on a second layer. Defence in depth is missing until the ACL lands.
-**Triage:** `queue-next`
-**Outcome:** the owner asked for a separate task: observe how the Mosquitto App applies a custom ACL (`verify`), then add it and update `INSTALL.md` §5 if the steps differ. Planned 2026-12-04: `P10-21` (verify, source and Pi), `P10-22` (§5 as observed), `P10-23` (observed in place). `P10-21` closed 2026-12-04: observed that the custom ACL is inert on App 7.1.3 (note `docs/research/2026-12-04-mosquitto-acl.md`). Owner chose to accept binary-only read-only (D-10-13): `P10-22` corrects `INSTALL.md` §5, `P10-23` observes.
+**Triage:** `done`
+**Outcome:** the owner asked for a separate task: observe how the Mosquitto App applies a custom ACL (`verify`), then add it and update `INSTALL.md` §5 if the steps differ. Planned 2026-12-04: `P10-21` (verify, source and Pi), `P10-22` (§5 as observed), `P10-23` (observed in place). `P10-21` closed 2026-12-04: observed that the custom ACL is inert on App 7.1.3 (note `docs/research/2026-12-04-mosquitto-acl.md`). Owner chose to accept binary-only read-only (D-10-13): `P10-22` corrects `INSTALL.md` §5, `P10-23` observes. Closed `done` by `P10-23` (2026-12-04): observed on App 1.2.0, note `docs/research/2026-12-04-extended-read-on-pi.md`.
 
 ### F-67 · `get_mqtt_messages` live window can exceed the call's own deadline · 2026-12-04
 **Kind:** `defect`
@@ -1362,15 +1362,15 @@ is a change to D-05-3 and wants its own decision.
 **Kind:** `defect`
 **What:** On the Pi's default dashboard (`1.2.0-rc1`, all three profiles) several `custom:button-card` entries come back with `Entities: null` and no children, next to others that carry one entity. The entity is probably set through a template or a nested key the mapper does not read. By observation only; the card config was not inspected.
 **Impact:** a card naming a stale or removed entity through that route is invisible to the tool, which is its stated purpose. `null` reads as "names none", not "could not map".
-**Triage:** `queue-next`
-**Outcome:** planned 2026-12-04: `P10-19` (verify the card shapes), `P10-20` (mapper: resolve template-inherited entities, mark unresolved, `[]` not `null`), `P10-23` (observed on the Pi). Closes when `P10-23` closes. Re-planned 2026-12-04 (`plan`, D-10-14) after `P10-19`: `P10-20` reads entity keys wherever a card names one, `P10-24` adds the `Unresolved` marker and `[]`; closes with `P10-23`.
+**Triage:** `done`
+**Outcome:** planned 2026-12-04: `P10-19` (verify the card shapes), `P10-20` (mapper: resolve template-inherited entities, mark unresolved, `[]` not `null`), `P10-23` (observed on the Pi). Closes when `P10-23` closes. Re-planned 2026-12-04 (`plan`, D-10-14) after `P10-19`: `P10-20` reads entity keys wherever a card names one, `P10-24` adds the `Unresolved` marker and `[]`; closes with `P10-23`. Closed `done` by `P10-23` (2026-12-04): observed on App 1.2.0, note `docs/research/2026-12-04-extended-read-on-pi.md`.
 
 ### F-69 · Zigbee2MQTT names containing `/` cannot be read by `get_mqtt_messages` · 2026-12-04
 **Kind:** `scope`
 **What:** a friendly name with `/` is `unsupported` before any subscription (by design: it would build a topic with an extra level). Zigbee2MQTT allows such names, and at least one device on the Pi carries one. The call costs 0 ms and is audited as a success.
 **Impact:** those devices have no MQTT evidence through this tool; users will hit it. No leak.
-**Triage:** `queue-next`
-**Outcome:** planned 2026-12-04: `P10-16` (verify Zigbee2MQTT's name rules and base topics), `P10-17` (🧠 review, D-10-12: widen or keep with a plain reason), `P10-18` (implement), `P10-23` (observed on the Pi). Closes when `P10-23` closes. `P10-17` (2026-12-04) decided D-10-12: widen, with reserved-level and overlap rules; residual filed as F-73 (`defer`).
+**Triage:** `done`
+**Outcome:** planned 2026-12-04: `P10-16` (verify Zigbee2MQTT's name rules and base topics), `P10-17` (🧠 review, D-10-12: widen or keep with a plain reason), `P10-18` (implement), `P10-23` (observed on the Pi). Closes when `P10-23` closes. `P10-17` (2026-12-04) decided D-10-12: widen, with reserved-level and overlap rules; residual filed as F-73 (`defer`). Closed `done` by `P10-23` (2026-12-04): observed on App 1.2.0, note `docs/research/2026-12-04-extended-read-on-pi.md`.
 
 ### F-70 · The text scrubber masks a protocol key that equals a registry name (`linkquality`) · 2026-12-04
 **Kind:** `inconsistency`
@@ -1404,15 +1404,15 @@ is a change to D-05-3 and wants its own decision.
 **Kind:** `scope`
 **What:** `internal/ha/lovelace/map.go` reads only `entity`, `entities`, `card` and `cards`. On the Pi's YAML-mode default dashboard, 33 `custom:button-card` lines sit in 16 popup files loaded with `!include` under `tap_action` (`docs/research/2026-12-04-button-card-shapes.md`). Whether Core's WebSocket config carries them expanded was inferred, not observed.
 **Impact:** entities named only inside popups are invisible to `get_dashboard`, which is its stated purpose; no marker says so.
-**Triage:** `queue-next`
-**Outcome:** re-planned 2026-12-04 (`plan`, D-10-14 rule 2): `card`/`cards` found anywhere in a card's keys are walked as children; `!include` arrives expanded (observed indirectly in `P10-04`). Became `P10-20`; `P10-23` counts the popup cards against the note's 33. Closes with `P10-23`.
+**Triage:** `done`
+**Outcome:** re-planned 2026-12-04 (`plan`, D-10-14 rule 2): `card`/`cards` found anywhere in a card's keys are walked as children; `!include` arrives expanded (observed indirectly in `P10-04`). Became `P10-20`; `P10-23` counts the popup cards against the note's 33. Closes with `P10-23`. Closed `done` by `P10-23` (2026-12-04): observed on App 1.2.0, note `docs/research/2026-12-04-extended-read-on-pi.md`.
 
 ### F-75 · `P10-20`'s draft DoD targets a class the owner's dashboard does not have · 2026-12-04
 **Kind:** `inconsistency`
 **What:** `P10-19` observed 0 cards inheriting an entity from a template. The six cards without `entity` name entities in `triggers_update` (3), in `states['…']` literals inside `variables` (1), or none (2). `P10-20` item 1 resolves template-inherited entities and says to stop when the note shows an uncovered class.
 **Impact:** building `P10-20` as drafted changes nothing on the install that raised F-68.
-**Triage:** `queue-next`
-**Outcome:** `plan` (2026-12-04) superseded the draft with D-10-14: `P10-20` (entity keys incl. `triggers_update`, popups) and `P10-24` (marker, `[]`); template inheritance rejected, nothing observed to resolve. Closes with `P10-23`.
+**Triage:** `done`
+**Outcome:** `plan` (2026-12-04) superseded the draft with D-10-14: `P10-20` (entity keys incl. `triggers_update`, popups) and `P10-24` (marker, `[]`); template inheritance rejected, nothing observed to resolve. Closes with `P10-23`. Closed `done` by `P10-23` (2026-12-04): observed on App 1.2.0, note `docs/research/2026-12-04-extended-read-on-pi.md`.
 
 ### F-76 · D-10-6 calls `[[[ … ]]]` a template, but the mapper counts it as free text · 2026-12-04
 **Kind:** `inconsistency`

@@ -904,7 +904,7 @@ row and the README list with it, as Phase 09 did.
   **DoD:** `grep -n -i 'acl' docs/INSTALL.md` finds only the honest statement; the test of `P10-10` #4 (if it asserts the
   ACL text) is adjusted to the new wording. `make check` green.
 
-- [ ] **`P10-23` · Observe on the Pi and set the version** `live-verify`
+- [x] **`P10-23` · Observe on the Pi and set the version** `live-verify`
   Deploy the build. Record:
   - what `get_mqtt_messages` answers for the device whose name has `/`, as D-10-12 says it
     should;
