@@ -1,0 +1,372 @@
+package lovelace
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/freemanjava/ha-explorer-mcp/internal/ha"
+	"github.com/freemanjava/ha-explorer-mcp/internal/model"
+)
+
+type fakeCaller struct {
+	answers map[string]json.RawMessage // keyed by command type, or type+"|"+url_path
+	errs    map[string]error
+	sent    []ha.Command
+}
+
+func (f *fakeCaller) Call(_ context.Context, cmd ha.Command) (json.RawMessage, error) {
+	f.sent = append(f.sent, cmd)
+	key := cmd.CommandType()
+	if c, ok := cmd.(ha.LovelaceConfigCommand); ok && c.URLPath != "" {
+		key += "|" + c.URLPath
+	}
+	if err := f.errs[key]; err != nil {
+		return nil, err
+	}
+	return f.answers[key], nil
+}
+
+func fixture(t *testing.T, name string) json.RawMessage {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "test", "fixtures", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func newReader(t *testing.T) (*Reader, *fakeCaller) {
+	t.Helper()
+	fc := &fakeCaller{
+		answers: map[string]json.RawMessage{
+			ha.CommandLovelaceDashboardsList: fixture(t, "lovelace_dashboards_list.json"),
+			ha.CommandLovelaceConfig:         fixture(t, "lovelace_config.json"),
+			ha.CommandLovelaceResources:      fixture(t, "lovelace_resources.json"),
+		},
+		errs: map[string]error{},
+	}
+	return NewReader(fc), fc
+}
+
+func marshal(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+const freeTextConfig = `{
+  "title": "SECRET-TITLE",
+  "button_card_templates": {"SECRET-USER-KEY": {"name": "SECRET-TPL-NAME"}},
+  "views": [
+    {"title": "SECRET-VIEW-TITLE", "path": "living", "type": "sections",
+     "cards": [
+       {"type": "markdown", "content": "SECRET-MARKDOWN", "title": "SECRET-CARD-TITLE"},
+       {"type": "entities", "name": "SECRET-NAME", "entities": ["light.kitchen", {"entity": "sensor.temp", "name": "SECRET-ROW"}, "not an id"]},
+       {"type": "custom:button-card", "entity": "switch.fan", "label": "{{ states('sensor.temp') }}"},
+       {"type": "grid", "cards": [{"type": "tile", "entity": "light.hall", "name": "{% if true %}SECRET-JINJA{% endif %}"}]}
+     ]}
+  ]
+}`
+
+func mapJSON(t *testing.T, body string) model.Dashboard {
+	t.Helper()
+	d, err := MapConfig(json.RawMessage(body))
+	if err != nil {
+		t.Fatalf("MapConfig: %v", err)
+	}
+	return d
+}
+
+func TestMapConfig_FreeText_WithheldAndCounted_NoFixtureStringInOutput(t *testing.T) {
+	d := mapJSON(t, freeTextConfig)
+	out := marshal(t, d)
+
+	// Everything except the two template strings is free text or a user key.
+	for _, secret := range []string{"SECRET-TITLE", "SECRET-USER-KEY", "SECRET-TPL-NAME", "SECRET-VIEW-TITLE",
+		"SECRET-MARKDOWN", "SECRET-CARD-TITLE", "SECRET-NAME", "SECRET-ROW", "not an id"} {
+		if strings.Contains(out, secret) {
+			t.Errorf("output carries free text %q: %s", secret, out)
+		}
+	}
+	if d.Withheld == 0 {
+		t.Error("free text was dropped but not counted")
+	}
+	if len(d.Views) != 1 || d.Views[0].Path != "living" || d.Views[0].Type != "sections" {
+		t.Fatalf("views = %+v", d.Views)
+	}
+}
+
+func TestMapConfig_Templates_OnlyInTemplates(t *testing.T) {
+	d := mapJSON(t, freeTextConfig)
+	if len(d.Templates) != 2 {
+		t.Fatalf("templates = %+v, want 2", d.Templates)
+	}
+	// Strip the Templates field and the template text must be gone everywhere.
+	d.Templates = nil
+	out := marshal(t, d)
+	for _, tpl := range []string{"{{", "{%", "SECRET-JINJA", "states("} {
+		if strings.Contains(out, tpl) {
+			t.Errorf("template text %q outside Templates: %s", tpl, out)
+		}
+	}
+}
+
+func TestMapConfig_Entities_ByGrammarOnly(t *testing.T) {
+	d := mapJSON(t, freeTextConfig)
+	var got []model.EntityID
+	var walk func(cs []model.DashboardCard)
+	walk = func(cs []model.DashboardCard) {
+		for _, c := range cs {
+			got = append(got, c.Entities...)
+			walk(c.Children)
+		}
+	}
+	walk(d.Views[0].Cards)
+	want := map[model.EntityID]bool{"light.kitchen": true, "sensor.temp": true, "switch.fan": true, "light.hall": true}
+	if len(got) != len(want) {
+		t.Fatalf("entities = %v", got)
+	}
+	for _, e := range got {
+		if !want[e] {
+			t.Errorf("unexpected entity %q", e)
+		}
+	}
+	if d.CardCount != 5 {
+		t.Errorf("CardCount = %d, want 5 (nested counted)", d.CardCount)
+	}
+}
+
+func TestMapConfig_Fixture_MapsCustomCardAndHidesUserKeys(t *testing.T) {
+	d := mapJSON(t, string(fixture(t, "lovelace_config.json")))
+	out := marshal(t, d)
+	if strings.Contains(out, "example_template") || strings.Contains(out, "Example View") {
+		t.Errorf("fixture string leaked: %s", out)
+	}
+	if d.CardCount != 5 || d.Partial {
+		t.Errorf("CardCount=%d partial=%v", d.CardCount, d.Partial)
+	}
+}
+
+func TestMapConfig_StrategyOnly_IsNotEmpty(t *testing.T) {
+	d := mapJSON(t, `{"strategy": {"type": "original-states"}}`)
+	if d.Strategy != "original-states" || len(d.Views) != 0 || d.Partial {
+		t.Fatalf("strategy dashboard mapped %+v", d)
+	}
+}
+
+func TestMapConfig_CustomStrategyType_NotEchoedWhenNotToken(t *testing.T) {
+	d := mapJSON(t, `{"strategy": {"type": "Some Free Text!"}}`)
+	if d.Strategy != "" || d.Withheld == 0 {
+		t.Fatalf("strategy = %q withheld = %d", d.Strategy, d.Withheld)
+	}
+}
+
+func TestMapConfig_DepthCap_Truncates(t *testing.T) {
+	card := `{"type":"tile"}`
+	for range maxCardDepth + 3 {
+		card = `{"type":"vertical-stack","cards":[` + card + `]}`
+	}
+	d := mapJSON(t, `{"views":[{"cards":[`+card+`]}]}`)
+	if !d.Truncated {
+		t.Fatal("depth cap hit but not marked Truncated")
+	}
+}
+
+func TestMapConfig_CardCap_Truncates(t *testing.T) {
+	cards := strings.Repeat(`{"type":"tile"},`, maxCards+10)
+	d := mapJSON(t, `{"views":[{"cards":[`+strings.TrimSuffix(cards, ",")+`]}]}`)
+	if !d.Truncated || d.CardCount != maxCards {
+		t.Fatalf("truncated=%v cards=%d", d.Truncated, d.CardCount)
+	}
+}
+
+func TestMapConfig_TemplateCap_TruncatesTextAndCount(t *testing.T) {
+	long := "{{ " + strings.Repeat("x", maxTemplateBytes*2) + " }}"
+	d := mapJSON(t, `{"views":[{"cards":[{"type":"markdown","content":"`+long+`"}]}]}`)
+	if len(d.Templates) != 1 || !d.Templates[0].Truncated || len(d.Templates[0].Text) > maxTemplateBytes {
+		t.Fatalf("templates = %+v", d.Templates)
+	}
+	var many []string
+	for range maxTemplates + 5 {
+		many = append(many, `{"type":"markdown","content":"{{ 1 }}"}`)
+	}
+	d = mapJSON(t, `{"views":[{"cards":[`+strings.Join(many, ",")+`]}]}`)
+	if len(d.Templates) != maxTemplates || !d.Truncated {
+		t.Fatalf("templates = %d truncated=%v", len(d.Templates), d.Truncated)
+	}
+}
+
+func TestMapConfig_Malformed_PartialNoPanic(t *testing.T) {
+	for name, body := range map[string]string{
+		"views not array":   `{"views": "x"}`,
+		"view not object":   `{"views": [1, null, "s"]}`,
+		"cards not array":   `{"views": [{"cards": {"a": 1}}]}`,
+		"card not object":   `{"views": [{"cards": [1, null]}]}`,
+		"strategy not obj":  `{"strategy": 7}`,
+		"entities not list": `{"views":[{"cards":[{"type":"entities","entities":"light.a"}]}]}`,
+		"bad utf8 type":     "{\"views\":[{\"cards\":[{\"type\":\"\xff\xfe\"}]}]}",
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := mapJSON(t, body)
+			if !d.Partial && d.Withheld == 0 {
+				t.Errorf("malformed body mapped as clean: %+v", d)
+			}
+		})
+	}
+	if _, err := MapConfig(json.RawMessage(`[1,2]`)); err == nil {
+		t.Error("a non-object config returned no error")
+	}
+	if _, err := MapConfig(json.RawMessage(`not json`)); err == nil {
+		t.Error("invalid JSON returned no error")
+	}
+}
+
+func TestMapResources_StripsUserinfoQueryFragment(t *testing.T) {
+	raw := json.RawMessage(`[
+	  {"type":"module","url":"https://user:pw@cdn.example.com/a/b.js?token=SECRET-Q#frag"},
+	  {"type":"module","url":"/hacsfiles/example/example.js?hacstag=123"},
+	  {"type":"module","url":"http://[::1"},
+	  {"type":"css","url":"/local/x.css"}
+	]`)
+	rs, partial := MapResources(raw)
+	out := marshal(t, rs)
+	for _, leak := range []string{"user", "pw@", "SECRET-Q", "frag", "hacstag", "?"} {
+		if strings.Contains(out, leak) {
+			t.Errorf("resource output carries %q: %s", leak, out)
+		}
+	}
+	if len(rs) != 3 || !partial {
+		t.Fatalf("resources = %+v partial = %v", rs, partial)
+	}
+	if rs[0].URL != "https://cdn.example.com/a/b.js" || rs[1].URL != "/hacsfiles/example/example.js" {
+		t.Errorf("urls = %q, %q", rs[0].URL, rs[1].URL)
+	}
+}
+
+func TestReader_Dashboard_Known_ReadsConfigWithURLPath(t *testing.T) {
+	r, fc := newReader(t)
+	fc.answers[ha.CommandLovelaceConfig+"|example-one"] = json.RawMessage(`{"views":[]}`)
+	d, err := r.Dashboard(context.Background(), "example-one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.URLPath != "example-one" {
+		t.Errorf("URLPath = %q", d.URLPath)
+	}
+	last := fc.sent[len(fc.sent)-1].(ha.LovelaceConfigCommand)
+	if last.URLPath != "example-one" || last.Force {
+		t.Errorf("sent %+v", last)
+	}
+}
+
+func TestReader_Dashboard_Default_OmitsURLPathAndSkipsList(t *testing.T) {
+	r, fc := newReader(t)
+	if _, err := r.Dashboard(context.Background(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if len(fc.sent) != 1 || fc.sent[0].(ha.LovelaceConfigCommand).URLPath != "" {
+		t.Fatalf("sent %+v", fc.sent)
+	}
+}
+
+func TestReader_Dashboard_Unknown_NotFound_BeforeAnyConfigRead(t *testing.T) {
+	r, fc := newReader(t)
+	_, err := r.Dashboard(context.Background(), "no-such-dashboard")
+	if !errors.Is(err, ha.ErrNotFound) || errors.Is(err, ha.ErrUnsupported) {
+		t.Fatalf("err = %v, want ErrNotFound only", err)
+	}
+	for _, c := range fc.sent {
+		if c.CommandType() == ha.CommandLovelaceConfig {
+			t.Fatal("config was read for a dashboard the list does not name")
+		}
+	}
+}
+
+func TestReader_Dashboard_BadGrammar_NotFound_NothingSent(t *testing.T) {
+	r, fc := newReader(t)
+	for _, p := range []string{"Upper", "has space", "a/b", "../x", "x?y", strings.Repeat("a", 65), "-lead"} {
+		if _, err := r.Dashboard(context.Background(), p); !errors.Is(err, ha.ErrNotFound) {
+			t.Errorf("Dashboard(%q) = %v, want ErrNotFound", p, err)
+		}
+	}
+	if len(fc.sent) != 0 {
+		t.Fatalf("sent %d commands for ungrammatical paths", len(fc.sent))
+	}
+}
+
+func TestReader_Dashboard_YAMLMode_Unsupported_NotNotFound(t *testing.T) {
+	r, fc := newReader(t)
+	_, err := r.Dashboard(context.Background(), "example-yaml")
+	if !errors.Is(err, ha.ErrUnsupported) || errors.Is(err, ha.ErrNotFound) {
+		t.Fatalf("err = %v, want ErrUnsupported only", err)
+	}
+	for _, c := range fc.sent {
+		if c.CommandType() == ha.CommandLovelaceConfig {
+			t.Fatal("config read for a YAML-mode dashboard")
+		}
+	}
+}
+
+func TestReader_Dashboard_NoStoredConfig_Unsupported(t *testing.T) {
+	r, fc := newReader(t)
+	fc.errs[ha.CommandLovelaceConfig+"|example-one"] = &ha.CommandError{Code: "config_not_found", Message: "x"}
+	_, err := r.Dashboard(context.Background(), "example-one")
+	if !errors.Is(err, ha.ErrUnsupported) || errors.Is(err, ha.ErrNotFound) {
+		t.Fatalf("err = %v, want ErrUnsupported only", err)
+	}
+}
+
+func TestReader_Dashboard_NonAdmin_Unsupported(t *testing.T) {
+	r, fc := newReader(t)
+	fc.errs[ha.CommandLovelaceConfig] = &ha.CommandError{Code: "unauthorized", Message: "x"}
+	if _, err := r.Dashboard(context.Background(), ""); !errors.Is(err, ha.ErrUnsupported) {
+		t.Fatalf("err = %v, want ErrUnsupported", err)
+	}
+}
+
+func TestReader_Dashboards_MapsSummariesWithoutTitles(t *testing.T) {
+	r, _ := newReader(t)
+	list, err := r.Dashboards(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 3 || list[1].URLPath != "example-two" || !list[1].RequireAdmin || list[2].Mode != "yaml" {
+		t.Fatalf("list = %+v", list)
+	}
+	if out := marshal(t, list); strings.Contains(out, "Example") {
+		t.Errorf("title leaked: %s", out)
+	}
+}
+
+func TestReader_Resources_Maps(t *testing.T) {
+	r, _ := newReader(t)
+	rs, partial, err := r.Resources(context.Background())
+	if err != nil || partial || len(rs) != 2 || rs[1].URL != "/hacsfiles/example/example.js" {
+		t.Fatalf("resources = %+v err = %v", rs, err)
+	}
+}
+
+func TestReader_Map_NeverSendsAnyOtherCommand(t *testing.T) {
+	r, fc := newReader(t)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	_, _ = r.Dashboards(ctx)
+	_, _ = r.Dashboard(ctx, "example-one")
+	_, _, _ = r.Resources(ctx)
+	for _, c := range fc.sent {
+		switch c.CommandType() {
+		case ha.CommandLovelaceDashboardsList, ha.CommandLovelaceConfig, ha.CommandLovelaceResources:
+		default:
+			t.Errorf("reader sent %q", c.CommandType())
+		}
+	}
+}

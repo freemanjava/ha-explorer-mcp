@@ -68,17 +68,30 @@ func TestPickRunningAddonSlug_NoneRunning_Empty(t *testing.T) {
 	}
 }
 
-func TestFirstDashboardURLPath_SkipsNullAndEmpty(t *testing.T) {
+func TestDashboardURLPaths_SkipsNullEmptyAndKeepsOrder(t *testing.T) {
 	decoded := []any{
 		map[string]any{"url_path": nil},
 		map[string]any{"url_path": ""},
 		map[string]any{"url_path": "energy-view"},
+		map[string]any{"url_path": "map"},
 	}
-	if got := firstDashboardURLPath(decoded); got != "energy-view" {
-		t.Fatalf("path = %q", got)
+	got := dashboardURLPaths(decoded)
+	if len(got) != 2 || got[0] != "energy-view" || got[1] != "map" {
+		t.Fatalf("paths = %v", got)
 	}
-	if got := firstDashboardURLPath("garbage"); got != "" {
-		t.Fatalf("path = %q", got)
+	if got := dashboardURLPaths("garbage"); len(got) != 0 {
+		t.Fatalf("paths = %v", got)
+	}
+}
+
+func TestRenderURLPathVerdict_SaysWhetherAnyAnswerDiffers(t *testing.T) {
+	same := renderURLPathVerdict(3, 0)
+	diff := renderURLPathVerdict(3, 2)
+	if !strings.Contains(same, "ignored") || strings.Contains(diff, "ignored") {
+		t.Fatalf("same=%q diff=%q", same, diff)
+	}
+	if !strings.Contains(diff, "2 of 3") {
+		t.Fatalf("diff=%q", diff)
 	}
 }
 

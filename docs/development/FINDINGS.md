@@ -1306,8 +1306,8 @@ is a change to D-05-3 and wants its own decision.
 **Kind:** `unknown`
 **What:** `P10-02` probe: `lovelace/config` for the default dashboard and for the first `url_path` in `lovelace/dashboards/list` returned identical JSON (141304 bytes both). Either `url_path` was ignored, or both name one dashboard. Unverified which.
 **Impact:** unknown pending verification — `P10-04` assumes `url_path` selects a dashboard.
-**Triage:** `queue-next`
-**Outcome:** `P10-04` must observe a second, distinct dashboard before relying on `url_path`; re-run the probe against every listed `url_path` if needed.
+**Triage:** `done`
+**Outcome:** closed `done` by `verify` (2026-12-04): the probe now tries every listed `url_path`; 2 of 3 answers differ from the default (141304, 20669 and 27 bytes), so `url_path` selects a dashboard. Dashboard #1 equals the default, most likely the default's own list entry. One dashboard is strategy-only (`{strategy}`, no `views`): `P10-04`'s mapper must accept it.
 
 ### F-61 · A one-character registry name or process secret masks every standalone occurrence · 2026-12-04
 **Kind:** `defect`

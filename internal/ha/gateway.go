@@ -58,6 +58,9 @@ const (
 	CommandHistoryDuringPeriod = "history/history_during_period"
 )
 
+// Lovelace's three read commands are declared in lovelace_commands.go beside
+// the one that carries an argument (P10-04).
+
 // allowedCommands is an exact-match set — never a prefix or pattern rule. A
 // pattern that admits config/entity_registry/list also admits
 // config/entity_registry/update, which is precisely how the read-only
@@ -78,6 +81,12 @@ var allowedCommands = map[string]struct{}{
 	CommandTraceGet:            {},
 	CommandLogbookGetEvents:    {},
 	CommandHistoryDuringPeriod: {},
+
+	// Dashboards (P10-04, phase 10 Design Notes). Reads only; the
+	// lovelace/*/save, create, update and delete family is absent.
+	CommandLovelaceDashboardsList: {},
+	CommandLovelaceConfig:         {},
+	CommandLovelaceResources:      {},
 }
 
 // deniedCommands is a small, explicit deny set of known privileged escape

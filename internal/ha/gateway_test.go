@@ -2,6 +2,7 @@ package ha
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"go/ast"
 	"go/parser"
@@ -87,6 +88,16 @@ func TestMutatingCommandDenied(t *testing.T) {
 		"config/entity_registry/update",
 		"supervisor/restart",
 		"supervisor/api",
+		// Lovelace's write siblings (P10-04 #1): the three reads are
+		// allow-listed, these never are.
+		"lovelace/config/save",
+		"lovelace/config/delete",
+		"lovelace/resources/create",
+		"lovelace/resources/update",
+		"lovelace/resources/delete",
+		"lovelace/dashboards/create",
+		"lovelace/dashboards/update",
+		"lovelace/dashboards/delete",
 	}
 
 	m, rec := startGatewayFixture(t)
@@ -537,4 +548,23 @@ func identifiersOutsideGateway(t *testing.T) map[string]bool {
 		t.Fatalf("walk internal/: %v", err)
 	}
 	return used
+}
+
+func TestGateway_LovelaceReadCommands_Allowed(t *testing.T) {
+	for _, name := range []string{CommandLovelaceDashboardsList, CommandLovelaceConfig, CommandLovelaceResources} {
+		if err := checkCommand(name); err != nil {
+			t.Errorf("checkCommand(%q) = %v, want allowed", name, err)
+		}
+	}
+}
+
+func TestLovelaceConfigCommand_Marshal_OmitsDefaultPathAndPinsForceFalse(t *testing.T) {
+	def, _ := json.Marshal(LovelaceConfigCommand{})
+	if string(def) != `{"force":false}` {
+		t.Fatalf("default = %s", def)
+	}
+	other, _ := json.Marshal(LovelaceConfigCommand{URLPath: "map"})
+	if string(other) != `{"url_path":"map","force":false}` {
+		t.Fatalf("other = %s", other)
+	}
 }
