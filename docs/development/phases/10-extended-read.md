@@ -516,7 +516,7 @@ row and the README list with it, as Phase 09 did.
   log-redaction secrets; the startup line shows address and base topic only. `addon/config.yaml` schema: optional
   `str?`/`port?`/`password?`, no defaults. `docs/INSTALL.md` §5. The client is built but not yet passed to `mcp.Options`.
 
-- [ ] **`P10-11` · Tool `get_mqtt_messages`** (D-10-4, D-10-3, D-10-5, D-10-9) `blocked:P10-02,P10-03,P10-10,P10-13`
+- [x] **`P10-11` · Tool `get_mqtt_messages`** (D-10-4, D-10-3, D-10-5, D-10-9) `blocked:P10-02,P10-03,P10-10,P10-13`
   `internal/mcp/mqtt_tools.go`, plus a catalog row. `device` is checked against the
   friendly names in retained `<base>/bridge/devices`; an unknown one → `ErrNotFound`.
   The retained read comes first; `listen_seconds > 0` adds a bounded live window.
@@ -534,6 +534,16 @@ row and the README list with it, as Phase 09 did.
   7. The byte cap → `truncated`.
 
   `make check` green.
+  **As built (2026-12-04):** `internal/mcp/mqtt_tools.go`, `model.MQTTExtract`; the catalog is 26 (the row sits before
+  the `analyze_*` rows). `Options` gains `MQTT` and `MQTTDisabledReason`; the row is bound when either is set, and
+  `cmd/server` always sets the reason when MQTT is off, so a disabled broker answers `unsupported`, never "not
+  implemented". The name is checked against the retained `bridge/devices` (one connection), then `Device` reads its
+  topics (a second): an unknown name is `ErrNotFound` with no subscription, an unpublished list is `unsupported`. A
+  name containing `/` is `unsupported` with `ErrInvalidDeviceName`'s reason; `+`, `#`, NUL, control characters and
+  over 1 KiB are validation errors. `listen_seconds` above 60 is refused, not clamped. Topics and the device name are
+  not returned, only `kind` (`state`/`availability`), since the topic carries the friendly name. One scrubber and the
+  per-call registry classifier as `get_logs`. `none_retained` is true when no retained state or availability message
+  came back.
 
 - [ ] **`P10-12` · Observe on the Pi, measure, ship v1.2** `live-verify` `blocked:P10-05,P10-08,P10-11,P10-13`
   Deploy with `manager` and the broker user, and record what Supervisor shows for the

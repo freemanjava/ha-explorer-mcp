@@ -1336,3 +1336,10 @@ is a change to D-05-3 and wants its own decision.
 **Impact:** small. A session on the wrong model cannot tell from the plan. Fixing it means adding one line.
 **Triage:** `done`
 **Outcome:** closed `done` by the 2026-12-04 `plan`: the owner named default = Sonnet 5.5 and stronger = Opus 5.5, now one line in `NEXT.md`'s project facts.
+
+### F-65 · `get_logs` unsupported answers fail output-schema validation · 2026-12-04
+**Kind:** `defect`
+**What:** `unsupportedLog` (`internal/mcp/log_tools.go`) leaves `Scrubbed` nil. The SDK's output schema types it as an object, so through the real server the call fails with `validating /properties/Scrubbed: type null, want object`. Reproduced with a log reader returning `ErrUpstreamUnavailable`. `P10-08`'s unsupported test calls `getLogs` directly, so it never saw the schema. `P10-11` hit the same thing and set `Scrubbed` to an empty map in its own `unsupportedMQTT`.
+**Impact:** Supervisor absent, or an App list that cannot be read, returns a tool error instead of `unsupported` with a reason, which breaks rule 7 and DoD 6 of `P10-08` end to end. Fix is one line plus a through-the-server test.
+**Triage:** `queue-next`
+**Outcome:** open.

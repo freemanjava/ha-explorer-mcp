@@ -10,6 +10,7 @@ import (
 
 	"github.com/freemanjava/ha-explorer-mcp/internal/audit"
 	"github.com/freemanjava/ha-explorer-mcp/internal/ha/logs"
+	"github.com/freemanjava/ha-explorer-mcp/internal/mqtt"
 	"github.com/freemanjava/ha-explorer-mcp/internal/policy"
 )
 
@@ -96,6 +97,13 @@ type Options struct {
 	// Logs reads bounded Supervisor logs for get_logs (P10-08). Nil leaves that
 	// row "not implemented in this build".
 	Logs logs.LogReader
+	// MQTT reads Zigbee2MQTT's retained and live messages for
+	// get_mqtt_messages (P10-11). Nil means MQTT is off; the tool then
+	// answers unsupported with MQTTDisabledReason.
+	MQTT mqtt.MessageReader
+	// MQTTDisabledReason is the text get_mqtt_messages answers unsupported
+	// with when MQTT is nil (D-10-8).
+	MQTTDisabledReason string
 	// Logbook reads logbook/get_events for get_automation_traces' non-admin
 	// fallback evidence (F-11). Nil means that response's fallback fields
 	// stay empty rather than being fetched — a degradation of the fallback
@@ -145,6 +153,7 @@ func newServer(opts Options, tools []Tool) *sdkmcp.Server {
 	tools = withRepairTools(tools, opts)
 	tools = withAppTools(tools, opts)
 	tools = withLogTools(tools, opts)
+	tools = withMQTTTools(tools, opts)
 	tools = withHistoryTools(tools, opts)
 	tools = withStatisticsTools(tools, opts)
 	tools = withFindTools(tools, opts)

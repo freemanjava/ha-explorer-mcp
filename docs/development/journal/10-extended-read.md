@@ -59,3 +59,8 @@ Probes in `cmd/spike` (`SPIKE_EXTENDED=1`), research file and invented fixtures;
 `githooks/check-identity` (pending, range, email modes) plus `check-identity-test` run by `make check`; pre-commit, a CI `identity` job and a `hooks` Makefile guard use it. `main`'s whole history passes.
 **Surprise:** a hint in the failure message containing `@users.noreply.github.com` tripped the no-leak assertion for a bare-suffix address; that case was dropped as unrealistic.
 **Left open:** the CI range forms are tested locally, not yet run on GitHub.
+
+### 2026-12-04 · P10-11
+`get_mqtt_messages`: device checked against retained `bridge/devices` before its topics are subscribed; payloads scrubbed with the per-call registry set; topic never returned, only `kind`.
+**Surprise:** a nil `Scrubbed` map fails the SDK's output schema through the server, but not a direct call; `get_logs`' unsupported path has the same bug (F-65).
+**Left open:** caps and budget class stay provisional until `P10-12` measures them.
