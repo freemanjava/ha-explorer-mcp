@@ -34,3 +34,8 @@ Probes in `cmd/spike` (`SPIKE_EXTENDED=1`), research file and invented fixtures;
 `internal/ha/logs.Reader` over `SupervisorClient.OpenLog`: `Range: entries=:-N:N` from a bounded int (clamped to 500), 64 KiB read cap, first-N lines kept, truncation marked; 403 → `ErrPolicyDenied`, unreachable → `ErrUpstreamUnavailable`, a dropped stream is an error, never a short log. Wired as `Options.Logs`; `awaitingCaller` deleted.
 **Surprise:** the caller guard reads method bodies, so the source→route switch had to sit inside `OpenLog` itself, and `internal/ha/*` subpackages do not count as "outside ha", so only the `supervisor.OpenLog` method value in `cmd/server` gives the routes a caller.
 **Left open:** the Range form `entries=:-N:N` is P10-02's admin-token observation; the App token at `manager` is observed at `P10-12`.
+
+### 2026-12-04 · P10-08
+`get_logs` (25th tool) over `logs.LogReader`: closed source set, `app` iff `source=app`, slug grammar and installed-set check, `lines` 0–500. One process `TextScrubber`, applied per line; counts in `Scrubbed`; text only in `untrusted_text`.
+**Surprise:** the SDK validates output against the inferred schema, so a nil `Scrubbed` map failed as `null` where `object` was wanted; it is always a map now.
+**Left open:** registry names (D-10-7) are not wired, so they pass under `mask`/`deny` (F-63). The 512 KiB response cap is above the reader's 64 KiB, so it is a guard that only a different reader would trip.

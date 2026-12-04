@@ -1322,3 +1322,10 @@ is a change to D-05-3 and wants its own decision.
 **Impact:** no leak, only over-masking. Such "addresses" name no host. Rare in HA and Zigbee2MQTT logs (Python, Node.js), which seldom print `::`.
 **Triage:** `defer`
 **Outcome:** re-triage on `P10-12`'s observation of real logs. A fix would mask only addresses with at least one non-zero group, plus a boundary rule for a leading word character.
+
+### F-63 · `get_logs` masks no registry names (D-10-7) · 2026-12-04
+**Kind:** `scope`
+**What:** `P10-08` builds the `TextScrubber` with no `TextClassifier` names (`internal/mcp/log_tools.go`, `scrubLines`), so a person, device, entity or area name in a log line passes under `mask` and `deny`. D-10-3 and D-10-7 want them tokenized there. Building the set needs the registry readers (`Options.Inventory`, `Areas`, `States`) and a minimum-length rule (F-61).
+**Impact:** under `mask`/`deny` a name the registry knows reaches the agent in log text. No secret and no address: those are scrubbed. The tool description says only registry-known names are masked, which is currently untrue.
+**Triage:** `queue-next`
+**Outcome:** to be planned: a name-set builder in `cmd/server` or `mcp`, a length floor (closes F-61), wired into `get_logs`, and `get_dashboard`'s templates if wanted.

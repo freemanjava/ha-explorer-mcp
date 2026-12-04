@@ -12,7 +12,7 @@ import (
 )
 
 // expectedTools is doc §9's catalog, written out independently of the
-// implementation. The 2026-08-25 decision is that all ship, amended to twenty-one by D-05-6 and to twenty-two by D-09-3 and to twenty-three with get_automation_trace and to twenty-four with get_dashboard;
+// implementation. The 2026-08-25 decision is that all ship, amended to twenty-one by D-05-6 and to twenty-two by D-09-3 and to twenty-three with get_automation_trace and to twenty-four with get_dashboard and to twenty-five with get_logs;
 // this list is what keeps that a fact — a tool quietly dropped or added fails here.
 var expectedTools = []string{
 	"get_system_overview",
@@ -36,6 +36,7 @@ var expectedTools = []string{
 	"list_repairs",
 	"list_apps",
 	"get_dashboard",
+	"get_logs",
 	"analyze_entity_health",
 	"analyze_integration_health",
 	"analyze_automation_health",
@@ -49,8 +50,8 @@ func TestCatalog_Names_MatchDocCatalogExactly(t *testing.T) {
 	if !slices.Equal(got, expectedTools) {
 		t.Fatalf("catalog names = %v, want %v", got, expectedTools)
 	}
-	if len(got) != 24 {
-		t.Fatalf("catalog holds %d tools, want twenty-four (phase 03 decision, 2026-08-25, amended by D-05-6 and D-09-3)", len(got))
+	if len(got) != 25 {
+		t.Fatalf("catalog holds %d tools, want twenty-five (phase 03 decision, 2026-08-25, amended by D-05-6, D-09-3 and D-10-4)", len(got))
 	}
 }
 
