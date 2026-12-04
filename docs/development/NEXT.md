@@ -12,7 +12,7 @@ v1.0 is cut in the tree; the owner tags `v1.0.0` and pushes. v1.1 is set to `1.1
 
 ## Suspended
 
-None. (`P9-05` closed 2026-10-06.)
+**`P10-12`** (2026-12-04), in progress, not closed. Done: `1.2.0-rc1` is on `main` (merged by accident via PR #98) and its images are in GHCR; it runs on the Pi (rating 7, `manager`, AppArmor on, `mask`, MQTT configured without an ACL, F-66); first observations under `mask` taken. Remains: confirm F-67, then per-tool/per-profile measurements (`mask`, `allow`, `deny`), the research note, caps and classes, F-62 re-triage, version `1.2.0`. Waits on: nothing blocking; **F-67** (`queue-next`) is decided inside this task. Full state and the call plan: `docs/research/2026-12-04-p10-12-pi-run-handoff.md`.
 
 ## Queue
 
@@ -109,7 +109,7 @@ Last refreshed: 2026-12-04 (`P10-15`)
      grep -c '^\*\*Triage:\*\* `queue-next`' docs/development/FINDINGS.md  (etc.)
      This block exists so captured work cannot quietly rot: every session sees it. -->
 
-`blocks-active` 0 · `queue-next` 1 · `defer` 8 · `unknown` 0 (open)
+`blocks-active` 0 · `queue-next` 3 · `defer` 8 · `unknown` 0 (open)
 
 > Any `blocks-active` is stop-work. If `queue-next` is non-zero and the queue
 > above has fewer than 3 rows, drain it with `devflow plan` before continuing —
