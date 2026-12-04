@@ -545,7 +545,7 @@ row and the README list with it, as Phase 09 did.
   per-call registry classifier as `get_logs`. `none_retained` is true when no retained state or availability message
   came back.
 
-- [ ] **`P10-12` · Observe on the Pi, measure, ship v1.2** `live-verify` `blocked:P10-05,P10-08,P10-11,P10-13`
+- [ ] **`P10-12` · Observe on the Pi, measure, ship v1.2** `live-verify` `blocked:P10-05,P10-08,P10-11,P10-13,P10-15`
   Deploy with `manager` and the broker user, and record what Supervisor shows for the
   App's security rating. Re-run an F-58-shaped question (a dashboard button disagreeing
   with a light) and record whether the answer cites dashboard config, a Zigbee2MQTT log
@@ -597,6 +597,23 @@ row and the README list with it, as Phase 09 did.
      history rewrite has not landed: report that and do not work around it.
   5. `make check` fails, with a one-line fix hint, when `core.hooksPath` is not
      `githooks`, and passes with `CI=true`.
+
+  `make check` green.
+
+- [ ] **`P10-15` · `get_logs` unsupported answers pass the output schema** (D-10-4) — F-65
+  Fix in `internal/mcp/log_tools.go`, the defect's site: `unsupportedLog` sets `Scrubbed`
+  to an empty map, as `unsupportedMQTT` does, with the same why-comment. The test goes
+  through the real server (the in-memory transport `server_test.go` uses), because
+  `P10-08`'s direct `getLogs` call is what hid the defect. Scope: `get_logs` only. At
+  planning, the other map-typed output fields were checked: history and MQTT already
+  substitute `{}`, `optObject` gives repairs `{}`, and `Measurements` is set by analysis
+  code. Another instance found while building this is a finding, not part of this box.
+  **DoD:** written red first, through the server.
+  1. A core log reader returning `ErrUpstreamUnavailable` → not `IsError`. The structured
+     content has `unsupported: true`, a non-empty reason and `scrubbed: {}`.
+  2. `source=app` with no Supervisor reader wired → the same shape.
+  3. `P10-08`'s 403 → `ErrPolicyDenied` and unknown slug → not found stay errors, not
+     `unsupported` (CLAUDE.md: absent, cannot check and refused stay distinct).
 
   `make check` green.
 
