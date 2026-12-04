@@ -43,7 +43,7 @@ const (
 	// when the response byte cap is applied, as logEnvelopeBytes.
 	mqttEnvelopeBytes = 2048
 
-	mqttUnconfiguredReason = "MQTT is not configured: set the mqtt_host App option (and a read-only broker user) to enable get_mqtt_messages"
+	mqttUnconfiguredReason = "MQTT is not configured: set the mqtt_host App option (and a broker login) to enable get_mqtt_messages"
 )
 
 // withMQTTTools binds get_mqtt_messages when opts carries a broker reader or a

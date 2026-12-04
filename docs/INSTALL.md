@@ -74,20 +74,19 @@ and will be written here then.
 needs its own broker login, because the one Home Assistant uses can publish
 (D-10-8). The App never fetches that login from Supervisor.
 
-1. In the Mosquitto broker App's configuration, add a user for this App and an
-   ACL that lets it read the Zigbee2MQTT base topic and nothing else:
+1. In the Mosquitto broker App's configuration, add a login for this App
+   (for example `ha_inspector`) and use it for nothing else.
 
-   ```text
-   user ha_inspector
-   topic read zigbee2mqtt/#
-   ```
-
-   With Mosquitto's Home Assistant App this is a login plus a `acl_file`
-   entry; a user with no `write` or `readwrite` line cannot publish.
+   **Read-only does not rest on the broker.** The Mosquitto App grants every
+   login every topic: its authentication backend answers every ACL check with
+   "yes", so a custom `acl_file` is never consulted (observed on App 7.1.3,
+   `docs/research/2026-12-04-mosquitto-acl.md`). Do not add one expecting it to
+   restrict this login. What keeps this App from publishing is that its binary
+   has no publish code (D-10-13, D-10-4).
 2. **Configuration** of this App: set `mqtt_host` (for the Mosquitto App,
    `core-mosquitto`), `mqtt_username` and `mqtt_password`. Optional:
    `mqtt_port` (default `1883`) and `mqtt_base_topic` (default `zigbee2mqtt`,
-   no `+` or `#`; it must match the ACL's base).
+   no `+` or `#`; it must match Zigbee2MQTT's base topic).
 3. Restart the App. The log says `mqtt configured` with the broker address, or
    `mqtt disabled` with the reason. A wildcard in `mqtt_base_topic` stops the
    App from starting.

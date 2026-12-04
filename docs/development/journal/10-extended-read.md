@@ -121,3 +121,8 @@ Note `docs/research/2026-12-04-mosquitto-acl.md`: read App 7.1.3 / Mosquitto 2.1
 `cardScope` now holds a marker set; `walker.text` takes the scope, recognises `[[[ ]]]` as a template and marks `javascript`/`jinja`, and a card's `template` key marks `template_ref`. `markUnresolved` sorts the set and bumps `UnresolvedCards`; `dashboardPrivacy.entities` returns `[]` for a card naming none.
 **Surprise:** a `defer` to settle the marker would have been lost: `card()` returns a copy of the local before deferred code runs, so the call is explicit.
 **Left open:** observing it on the Pi (`P10-23`); the minor version bump (`1.3.0`) is applied there.
+
+### 2026-12-04 · P10-22
+`INSTALL.md` §5 drops the ACL block and says the Mosquitto App grants every login every topic, so read-only is the binary's; the architecture doc (T15, ADR-014, D-10-12 text), `mqtt/client.go`, README and both "unconfigured" reasons no longer promise a read-only broker; the `P10-10` #4 test now asserts the honest wording.
+**Surprise:** the "read-only broker user" claim sat in six places, two of them strings the tool returns to the client.
+**Left open:** observing the login as §5 now describes it (`P10-23`).

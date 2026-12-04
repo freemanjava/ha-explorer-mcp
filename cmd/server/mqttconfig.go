@@ -39,7 +39,7 @@ const (
 	// mqttDisabledReason is what get_mqtt_messages answers `unsupported`
 	// with when no broker is configured (D-10-8). It names the option, never a
 	// value.
-	mqttDisabledReason = "MQTT is not configured: set the mqtt_host App option (and a read-only broker user) to enable get_mqtt_messages"
+	mqttDisabledReason = "MQTT is not configured: set the mqtt_host App option (and a broker login) to enable get_mqtt_messages"
 )
 
 // mqttSettings is the optional broker connection. A nil client means MQTT is
