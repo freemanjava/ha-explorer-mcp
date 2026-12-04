@@ -111,3 +111,8 @@ Note `docs/research/2026-12-04-button-card-shapes.md`: button-card 4.1.2; the de
 Note `docs/research/2026-12-04-mosquitto-acl.md`: read App 7.1.3 / Mosquitto 2.1.4 / go-auth 3.0.0 source, then observed on the Pi with the owner. The App's nginx answers `/superuser` and `/acl` with 200, so go-auth grants every login first and the native `acl_file` is never reached; `ha_inspector` read and wrote `canary/#` under the ACL.
 **Surprise:** F-66's worry (an ACL cutting off HA and Zigbee2MQTT) and its goal (a read-only layer) are both void: the custom ACL does nothing.
 **Left open:** `get_mqtt_messages` after the change was not run; `P10-22`, `P10-23` need a re-plan.
+
+### 2026-12-04 · P10-20
+`walker.scan` now carries a card scope (nil at view/section level): entity keys of D-10-14 rule 1 go to the card at any depth, `card`/`cards` of the right shape become `Children` (rule 2), so popups, action targets and `custom_fields` are mapped without naming a plugin.
+**Surprise:** a stack as a popup root contributes only its `cards` as children; its own keys go to the parent, so the child count is one less than a naive reading.
+**Left open:** `Entities` is still `null` for a card naming none, no `Unresolved` marker (`P10-24`).

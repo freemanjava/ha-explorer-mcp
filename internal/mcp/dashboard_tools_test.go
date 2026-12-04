@@ -286,3 +286,27 @@ func TestGetDashboard_TokenNeverAppears_ProvenancePresent(t *testing.T) {
 		t.Errorf("provenance missing: source=%q observed=%v", out.Source, out.ObservedAt)
 	}
 }
+
+// P10-20 #7: the mapper now returns a popup as a child of its button card. A
+// PRIVATE id found only there is masked and counted like a top-level one.
+func TestGetDashboard_DenyProfile_MasksPrivateIDOnlyInPopup(t *testing.T) {
+	reader := &fakeDashboardReader{dashboard: model.Dashboard{
+		Views: []model.DashboardView{{Path: "home", Cards: []model.DashboardCard{{
+			Type: "custom:button-card", Entities: []model.EntityID{"light.hall"},
+			Children: []model.DashboardCard{{Type: "vertical-stack", Children: []model.DashboardCard{
+				{Type: "tile", Entities: []model.EntityID{dashPrivateID}},
+			}}},
+		}}}},
+		CardCount: 3,
+	}}
+	out, raw, err := callDashboard(t, dashboardOptions(reader, policy.Profile{Private: policy.HandlingDeny}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(raw, dashPrivateID) || out.IdsWithheld != 1 {
+		t.Errorf("popup id: IdsWithheld = %d, raw = %s", out.IdsWithheld, raw)
+	}
+	if !strings.Contains(raw, "light.hall") {
+		t.Errorf("ordinary id lost: %s", raw)
+	}
+}

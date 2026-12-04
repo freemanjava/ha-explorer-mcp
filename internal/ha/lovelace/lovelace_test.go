@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -367,6 +369,133 @@ func TestReader_Map_NeverSendsAnyOtherCommand(t *testing.T) {
 		case ha.CommandLovelaceDashboardsList, ha.CommandLovelaceConfig, ha.CommandLovelaceResources:
 		default:
 			t.Errorf("reader sent %q", c.CommandType())
+		}
+	}
+}
+
+// cardEntities flattens every entity id on a card list, children included.
+func cardEntities(cs []model.DashboardCard) []model.EntityID {
+	var out []model.EntityID
+	for _, c := range cs {
+		out = append(out, c.Entities...)
+		out = append(out, cardEntities(c.Children)...)
+	}
+	return out
+}
+
+func oneCard(t *testing.T, card string) (model.Dashboard, model.DashboardCard) {
+	t.Helper()
+	d := mapJSON(t, `{"views":[{"cards":[`+card+`]}]}`)
+	if len(d.Views) != 1 || len(d.Views[0].Cards) != 1 {
+		t.Fatalf("views = %+v", d.Views)
+	}
+	return d, d.Views[0].Cards[0]
+}
+
+func sameIDs(got []model.EntityID, want ...model.EntityID) bool {
+	g := slices.Clone(got)
+	slices.Sort(g)
+	slices.Sort(want)
+	return slices.Equal(g, want)
+}
+
+func TestMapConfig_TriggersUpdate_ListAndAll(t *testing.T) {
+	_, c := oneCard(t, `{"type":"custom:button-card","triggers_update":["a.x","b.y"]}`)
+	if !sameIDs(c.Entities, "a.x", "b.y") {
+		t.Fatalf("entities = %v", c.Entities)
+	}
+	for _, v := range []string{`"all"`, `"not an id"`} {
+		d, c := oneCard(t, `{"type":"custom:button-card","triggers_update":`+v+`}`)
+		if len(c.Entities) != 0 || d.Withheld == 0 {
+			t.Errorf("triggers_update %s: entities=%v withheld=%d", v, c.Entities, d.Withheld)
+		}
+	}
+}
+
+func TestMapConfig_ActionEntityKeys_AreRead(t *testing.T) {
+	_, c := oneCard(t, `{"type":"button",
+	  "tap_action":{"action":"more-info","entity":"a.x"},
+	  "hold_action":{"action":"call-service","target":{"entity_id":"b.y"}},
+	  "double_tap_action":{"action":"call-service","target":{"entity_id":["c.z","d.w"]}},
+	  "hold2":{"service_data":{"entity_id":"e.v"}}}`)
+	if !sameIDs(c.Entities, "a.x", "b.y", "c.z", "d.w", "e.v") {
+		t.Fatalf("entities = %v", c.Entities)
+	}
+}
+
+func TestMapConfig_Popups_AreChildren(t *testing.T) {
+	d, c := oneCard(t, `{"type":"custom:button-card","entity":"a.x",
+	  "tap_action":{"action":"fire-dom-event","a":{"b":{"card":{"type":"tile","entity":"p.one"}}}},
+	  "hold_action":{"browser_mod":{"data":{"content":{"type":"vertical-stack","cards":[
+	      {"type":"tile","entity":"p.two"},{"type":"tile","entity":"p.three"}]}}}},
+	  "custom_fields":{"f":{"card":{"type":"entities","entities":["p.four"]}}}}`)
+	if c.Entities[0] != "a.x" || len(c.Entities) != 1 {
+		t.Fatalf("parent entities = %v", c.Entities)
+	}
+	if got := cardEntities(c.Children); !sameIDs(got, "p.one", "p.two", "p.three", "p.four") {
+		t.Fatalf("children entities = %v", got)
+	}
+	if len(c.Children) != 4 || c.Children[0].Type == "" {
+		t.Errorf("children = %+v", c.Children)
+	}
+	// parent + popup tile + the stack's two tiles (its root is not a card) + entities card
+	if d.CardCount != 5 {
+		t.Errorf("CardCount = %d, want 5", d.CardCount)
+	}
+}
+
+func TestMapConfig_PopupRootUnderOtherKey_EntityToParent_NoChild(t *testing.T) {
+	_, c := oneCard(t, `{"type":"custom:button-card",
+	  "tap_action":{"popup":{"type":"tile","entity":"a.x"}}}`)
+	if !sameIDs(c.Entities, "a.x") || len(c.Children) != 0 {
+		t.Fatalf("entities = %v children = %+v", c.Entities, c.Children)
+	}
+}
+
+func TestMapConfig_NestedBounds_Truncate_NoHang(t *testing.T) {
+	deep := `{"type":"tile"}`
+	for range maxCardDepth + 3 {
+		deep = `{"type":"button","tap_action":{"card":` + deep + `}}`
+	}
+	if d := mapJSON(t, `{"views":[{"cards":[`+deep+`]}]}`); !d.Truncated {
+		t.Error("popup chain deeper than maxCardDepth not marked Truncated")
+	}
+
+	many := strings.Repeat(`{"type":"tile"},`, maxCards+10)
+	d, _ := oneCard(t, `{"type":"button","tap_action":{"cards":[`+strings.TrimSuffix(many, ",")+`]}}`)
+	if !d.Truncated || d.CardCount != maxCards {
+		t.Errorf("truncated=%v cards=%d", d.Truncated, d.CardCount)
+	}
+
+	buried := `"a.x"`
+	for range maxScanDepth + 3 {
+		buried = `{"k":` + buried + `}`
+	}
+	buried = strings.Replace(buried, `"k":"a.x"`, `"entity":"a.x"`, 1)
+	d, c := oneCard(t, `{"type":"button","x":`+buried+`}`)
+	if !d.Truncated || len(c.Entities) != 0 {
+		t.Errorf("entity below maxScanDepth: truncated=%v entities=%v", d.Truncated, c.Entities)
+	}
+
+	var ids []string
+	for i := range maxEntitiesPerCard + 5 {
+		ids = append(ids, fmt.Sprintf(`"a.e%d"`, i))
+	}
+	d, c = oneCard(t, `{"type":"button","triggers_update":[`+strings.Join(ids, ",")+`]}`)
+	if !d.Truncated || len(c.Entities) != maxEntitiesPerCard {
+		t.Errorf("truncated=%v entities=%d", d.Truncated, len(c.Entities))
+	}
+}
+
+func TestMapConfig_NestedFixtures_NoFreeTextInOutput(t *testing.T) {
+	d, _ := oneCard(t, `{"type":"custom:button-card","name":"SECRET-N",
+	  "tap_action":{"data":{"title":"SECRET-POPUP-TITLE","content":{"type":"tile","name":"SECRET-IN","entity":"a.x"}},
+	    "card":{"type":"markdown","content":"SECRET-MD"}},
+	  "triggers_update":"SECRET-ALL"}`)
+	out := marshal(t, d)
+	for _, s := range []string{"SECRET-N", "SECRET-POPUP-TITLE", "SECRET-IN", "SECRET-MD", "SECRET-ALL"} {
+		if strings.Contains(out, s) {
+			t.Errorf("output carries %q: %s", s, out)
 		}
 	}
 }
