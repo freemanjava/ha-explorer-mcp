@@ -20,6 +20,31 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # Commit identity must be a GitHub noreply address (D-10-10, F-59). Names the
+  # field, never the address: these logs are public.
+  identity:
+    name: commit identity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Check commits in range
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            githooks/check-identity range "$BASE_SHA..$HEAD_SHA"
+          elif [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then
+            githooks/check-identity range "$AFTER" --not origin/main
+          else
+            githooks/check-identity range "$BEFORE..$AFTER"
+          fi
+
   check:
     name: build + vet + lint + test
     runs-on: ubuntu-latest

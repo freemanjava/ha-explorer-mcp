@@ -1,0 +1,71 @@
+#!/bin/sh
+# Tests githooks/check-identity and the pre-commit hook in scratch repositories.
+# Run by `make check` (D-10-10). Network-free; touches nothing outside a temp dir.
+set -u
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+script="$root/githooks/check-identity"
+failures=0
+
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+
+expect_pass() { "$script" email author "$1" >/dev/null 2>&1 || fail "should pass: $1"; }
+expect_fail() {
+	out="$("$script" email author "$1" 2>&1)" && { fail "should fail: $1"; return; }
+	case "$out" in *"$1"*) fail "message leaks the address: $1" ;; esac
+	case "$out" in *author*) ;; *) fail "message does not name the field: $1" ;; esac
+}
+
+expect_pass 'x@users.noreply.github.com'
+expect_pass '123+x@users.noreply.github.com'
+expect_pass 'noreply@github.com'
+expect_fail 'a@example.com'
+expect_fail 'noreply@github.com.example.io'
+expect_fail 'users.noreply.github.com@example.io'
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+good='g@users.noreply.github.com'
+bad='leak@example.com'
+
+# commit <author-email> <committer-email> -> exit status of `git commit`
+commit() {
+	echo x >> f && git add f &&
+		GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL="$1" GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL="$2" \
+			git commit -q -m c >/dev/null 2>&1
+}
+
+git init -q "$tmp/r" && cd "$tmp/r" || exit 1
+mkdir githooks
+# The real pre-commit also runs gitleaks, which a scratch test must not need.
+# Only the identity half is under test, so the copy keeps just that call.
+printf '#!/bin/sh\nexec "%s" pending\n' "$script" > githooks/pre-commit
+chmod +x githooks/pre-commit
+git config core.hooksPath githooks
+
+commit "$bad" "$good" && fail "hook allowed a bad author"
+commit "$good" "$bad" && fail "hook allowed a bad committer"
+commit "$good" "$good" || fail "hook refused a good identity"
+base="$(git rev-parse HEAD)"
+
+# Commits made without the hook, to give the range checks something to find.
+git config core.hooksPath /dev/null
+commit "$bad" "$good" || fail "setup commit failed"
+commit "$good" "$good" || fail "setup commit failed"
+head="$(git rev-parse HEAD)"
+
+# base..head form (PR, push): contains the bad author.
+out="$("$script" range "$base..$head" 2>&1)" && fail "range base..head missed a bad author"
+case "$out" in *"$bad"*) fail "range message leaks the address" ;; esac
+case "$out" in *author*) ;; *) fail "range message does not name the field" ;; esac
+
+# Clean sub-range passes.
+"$script" range "$head~1..$head" >/dev/null 2>&1 || fail "range of good commit refused"
+
+# New-branch form: commits not reachable from the main ref.
+git branch -q main "$base" 2>/dev/null
+"$script" range "$head" --not main >/dev/null 2>&1 && fail "range head --not main missed a bad author"
+"$script" range "$base" --not main >/dev/null 2>&1 || fail "empty not-reachable range refused"
+
+[ "$failures" -eq 0 ] && echo "check-identity: ok"
+exit "$failures"

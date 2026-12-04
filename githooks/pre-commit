@@ -7,6 +7,9 @@
 # (.github/workflows/ci.yml, job `secrets`) is the half that can't be skipped.
 set -e
 
+# Identity first: cheap, and a personal address must not reach history (D-10-10, F-59).
+"$(dirname "$0")/check-identity" pending
+
 if ! command -v gitleaks >/dev/null 2>&1; then
 	echo "pre-commit: gitleaks not installed — refusing to commit unchecked (brew install gitleaks)" >&2
 	exit 1
