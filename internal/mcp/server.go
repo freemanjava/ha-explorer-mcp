@@ -144,6 +144,7 @@ func newServer(opts Options, tools []Tool) *sdkmcp.Server {
 	tools = withAutomationTools(tools, opts)
 	tools = withRepairTools(tools, opts)
 	tools = withAppTools(tools, opts)
+	tools = withLogTools(tools, opts)
 	tools = withHistoryTools(tools, opts)
 	tools = withStatisticsTools(tools, opts)
 	tools = withFindTools(tools, opts)

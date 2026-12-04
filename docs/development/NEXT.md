@@ -3,7 +3,7 @@
 <!-- BOUNDED FILE — rewritten in place, never appended to. Keep under ~100 lines.
      Anything that grows goes to journal/. This file is read by every session. -->
 
-**▶ Active:** `P10-08` · Tool `get_logs` — `phases/10-extended-read.md` · default model. Wire it to `Options.Logs` (a `logs.LogReader`, already built in `cmd/server`); the tool resolves the App slug against `/supervisor/info`, scrubs lines, and returns `untrusted_text`.
+**▶ Active:** `P10-09` · Read-only MQTT subscriber — `phases/10-extended-read.md` · 🧠 stronger model. `internal/mqtt`: CONNECT, SUBSCRIBE, PINGREQ, DISCONNECT encoded and nothing else; decodes CONNACK, SUBACK, PUBLISH, PINGRESP. Allow table in the phase Design Notes.
 v1.0 is cut in the tree; the owner tags `v1.0.0` and pushes. v1.1 is set to `1.1.0` in the tree: the owner merges, tags `v1.1.0` and pushes, which rebuilds the final image.
 
 > Advancing this pointer is part of finishing a task, together with ticking the
@@ -20,11 +20,10 @@ cycle. Remove a row when its task closes.
 
 | # | id | task | phase | model | flags |
 |--:|----|------|-------|-------|-------|
-| 1 | `P10-08` | Tool `get_logs` | 10 | default | |
-| 2 | `P10-09` | Read-only MQTT subscriber | 10 | stronger | 🧠 |
-| 3 | `P10-10` | Broker options and install docs | 10 | default | `blocked:P10-09` |
-| 4 | `P10-11` | Tool `get_mqtt_messages` | 10 | default | `blocked:P10-10` |
-| 5 | `P10-12` | Observe on the Pi, measure, ship v1.2 | 10 | default | `live-verify` `blocked:P10-05,P10-08,P10-11` |
+| 1 | `P10-09` | Read-only MQTT subscriber | 10 | stronger | 🧠 |
+| 2 | `P10-10` | Broker options and install docs | 10 | default | `blocked:P10-09` |
+| 3 | `P10-11` | Tool `get_mqtt_messages` | 10 | default | `blocked:P10-10` |
+| 4 | `P10-12` | Observe on the Pi, measure, ship v1.2 | 10 | default | `live-verify` `blocked:P10-05,P10-08,P10-11` |
 
 **Ordering rationale (2026-12-03, `plan` for F-58).** `P10-01` first: the security review is half of the phase gate and
 fixes the exact allow/deny lists the code boxes implement. `P10-02` before any reader: every mapper rests on shapes nobody
@@ -82,7 +81,7 @@ done
 | 07 | Controlled Change (Admin) — gated | 0 / 1 |
 | 08 | v1.0 Release | 39 / 39 |
 | 09 | Automation Logic & Trace Steps | 15 / 15 |
-| 10 | Extended Read (Dashboards, Logs, MQTT) — gate opened | 15 / 20 |
+| 10 | Extended Read (Dashboards, Logs, MQTT) — gate opened | 16 / 20 |
 
 Counts include each phase's decision entries, which are boxes too. Phase 08's
 ticks are D-08-1…D-08-20, P8-01, P8-02, P8-03, P8-04, P8-05, P8-07, P8-08, P8-09, P8-10, P8-11, P8-12, P8-13, P8-14, P8-15, P8-16, P8-17, P8-18, P8-06 and P8-19.
@@ -94,7 +93,7 @@ explicit owner decision plus a fresh security review, and need v1 usage data. Ph
 Phase 10 (extended read, F-58) widens the read surface: the owner answered D-10-1…D-10-3 on 2026-12-03; the
 security review half of its gate closed with `P10-01` (ADR-014, §4 T11–T16); code lands only within its allow/deny table.
 
-Last refreshed: 2026-12-04 (`P10-07`)
+Last refreshed: 2026-12-04 (`P10-08`)
 
 ## Open findings
 
@@ -102,7 +101,7 @@ Last refreshed: 2026-12-04 (`P10-07`)
      grep -c '^\*\*Triage:\*\* `queue-next`' docs/development/FINDINGS.md  (etc.)
      This block exists so captured work cannot quietly rot: every session sees it. -->
 
-`blocks-active` 0 · `queue-next` 2 · `defer` 9 · `unknown` 0 (open)
+`blocks-active` 0 · `queue-next` 3 · `defer` 9 · `unknown` 0 (open)
 
 > Any `blocks-active` is stop-work. If `queue-next` is non-zero and the queue
 > above has fewer than 3 rows, drain it with `devflow plan` before continuing —
@@ -111,7 +110,7 @@ Last refreshed: 2026-12-04 (`P10-07`)
 > An open `unknown` outranks the queue: it is an assumption the plan already
 > rests on. Run `devflow verify` before building further on it.
 
-**F-60** closed `done` by `verify` (2026-12-04): `url_path` selects a dashboard. **F-59** `queue-next` (2026-12-03): secret scanning misses commit identity, and the local hook was off in this clone; to be planned. **F-58** `queue-next`: became `P10-01`…`P10-12`, closes with `P10-12`. **F-53** closed `done` by `P9-05`. **F-57** closed `done` by `P9-06`. **F-56** closed `done` by `P9-08`. **F-55** closed `done` by `P9-07` (D-09-7). **F-54** closed `done` by `verify` (2026-10-05): every other path shape matches Core 2026.9.4. **F-51** closed `done` by `P8-19`. No `blocks-active` (**F-45** closed `done` by `P8-13`, 2026-10-04). **F-46** closed `done` by `P8-16`. **F-47** closed `done` by `P8-17`. **F-50** closed `done` by `P8-18`; **F-49** closed `done` by `P8-14`. Nine `defer`s: **F-61** (one-character name or secret masks every occurrence; re-triage at `P10-05`/`P10-08`), **F-62** (`::` forms masked as IPv6; re-triage at `P10-12`), **F-52** (no LICENSE; owner deferred 2026-10-04), **F-32** (D-05-7's
+**F-63** `queue-next` (2026-12-04): `get_logs` does not mask registry names (D-10-7); needs a name-set builder. **F-60** closed `done` by `verify` (2026-12-04): `url_path` selects a dashboard. **F-59** `queue-next` (2026-12-03): secret scanning misses commit identity, and the local hook was off in this clone; to be planned. **F-58** `queue-next`: became `P10-01`…`P10-12`, closes with `P10-12`. **F-53** closed `done` by `P9-05`. **F-57** closed `done` by `P9-06`. **F-56** closed `done` by `P9-08`. **F-55** closed `done` by `P9-07` (D-09-7). **F-54** closed `done` by `verify` (2026-10-05): every other path shape matches Core 2026.9.4. **F-51** closed `done` by `P8-19`. No `blocks-active` (**F-45** closed `done` by `P8-13`, 2026-10-04). **F-46** closed `done` by `P8-16`. **F-47** closed `done` by `P8-17`. **F-50** closed `done` by `P8-18`; **F-49** closed `done` by `P8-14`. Nine `defer`s: **F-61** (one-character name or secret masks every occurrence; re-triage with F-63, which builds the name set), **F-62** (`::` forms masked as IPv6; re-triage at `P10-12`), **F-52** (no LICENSE; owner deferred 2026-10-04), **F-32** (D-05-7's
 `search/related` fallback), **F-33** (phase 06 topic), **F-34** (non-admin gets
 no automation hypotheses), **F-36** (statistics-based staleness; re-triage on v1
 usage data), **F-43** (TLS; re-triage with remote access), **F-44** (configurable budget limits; v1 usage data). No open `unknown` (**F-54** `verify`d 2026-10-05, **F-48** 2026-10-04, both closed `done`).
@@ -120,8 +119,8 @@ usage data), **F-43** (TLS; re-triage with remote access), **F-44** (configurabl
 
 Last 5 closed tasks, one line each. Older entries live in `journal/`.
 
+- 2026-12-04 · `P10-08` — `get_logs` (25th tool): source/app/lines validated, slug checked against `/supervisor/info`, lines scrubbed per profile into `untrusted_text`; registry names not yet wired (F-63).
 - 2026-12-04 · `P10-07` — `logs.Reader` over `SupervisorClient.OpenLog`: Range-bounded, 500 lines / 64 KiB caps, dropped stream is an error not a short log; the `awaitingCaller` exemption is gone.
 - 2026-12-04 · `P10-06` — `hassio_role: manager`; gateway allows GET on the four log routes (slug by grammar), and a table test walks every refused family; the caller guard holds three routes in an exemption that expires itself (`P10-07`).
 - 2026-12-04 · `P10-05` — `get_dashboard` (24th tool): mapped structure plus resources, templates only under `allow`, PRIVATE ids masked under `deny`, view-wise byte cap; README, §9, rule 6 moved with it.
 - 2026-12-04 · `P10-04` — Lovelace reader and mapper in `internal/ha/lovelace`: structure kept, free text counted, templates only in `Templates`; F-60 verified (`url_path` selects).
-- 2026-12-04 · `P10-03` — free-text scrubber: D-10-3 table in `policy`, `TextScrubber` in `redact` with process-stable HMAC tokens (the per-process token the box assumed did not exist); 13 ms per 128 KiB.

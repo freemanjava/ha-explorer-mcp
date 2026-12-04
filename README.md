@@ -71,6 +71,10 @@ Dashboards
 
 - `get_dashboard` — one Lovelace dashboard as structure: views, cards, the entities they name and the registered frontend resources; titles and markdown withheld and counted, template text, where the privacy profile allows it, marked untrusted.
 
+Logs
+
+- `get_logs` — the latest lines of one log (Core, Supervisor, host or one installed App): secrets stripped under every profile, identifiers masked unless the profile is allow, returned in `untrusted_text`. Read it before restarting anything.
+
 Analysis — facts, inferences and recommendations kept in separate fields
 
 - `analyze_entity_health` — deterministic health analysis of one entity.

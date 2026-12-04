@@ -403,7 +403,7 @@ row and the README list with it, as Phase 09 did.
 
   `make check` green.
 
-- [ ] **`P10-08` · Tool `get_logs`** (D-10-4, D-10-3) `blocked:P10-03,P10-07`
+- [x] **`P10-08` · Tool `get_logs`** (D-10-4, D-10-3) `blocked:P10-03,P10-07`
   `internal/mcp/log_tools.go`, plus a catalog row. The App slug is checked against the
   installed set read from `/supervisor/info`; an unknown slug → `ErrNotFound`. Lines go
   through the scrubber and return in `untrusted_text`. The description tells the
@@ -419,6 +419,14 @@ row and the README list with it, as Phase 09 did.
   7. The byte cap → `truncated`.
 
   `make check` green.
+  **As built (2026-12-04):** `internal/mcp/log_tools.go`, `model.LogExtract`; the catalog is 25 (`get_logs`
+  sits before the `analyze_*` rows). One `TextScrubber` per server, built in `withLogTools` from
+  `Options.Profile` and `Secrets`; lines are scrubbed one by one so a line stays a line, and counts
+  per category ride in `Scrubbed`. `lines` above 500 is refused, not clamped. The installed set comes
+  from `Options.Supervisor.SupervisorInfo`; without it an app read is `unsupported`. A 403 stays an
+  error (`ErrPolicyDenied`), distinct from `unsupported`. **Not done:** the registry name set (D-10-7)
+  is not built, so the scrubber gets no names and a registry name passes under `mask`/`deny`, as the
+  description says; F-63.
 
 - [ ] **`P10-09` · Read-only MQTT subscriber** 🧠 (D-10-5)
   `internal/mqtt/`: an MQTT 3.1.1 subset over TCP behind a `MessageReader` interface,
