@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	"github.com/freemanjava/ha-explorer-mcp/internal/ha"
+	"github.com/freemanjava/ha-explorer-mcp/internal/ha/logs"
 	"github.com/freemanjava/ha-explorer-mcp/internal/ha/lovelace"
 	"github.com/freemanjava/ha-explorer-mcp/internal/mcp"
 )
@@ -113,6 +114,7 @@ func run() error {
 		AutomationLogic:  core,
 		AutomationTrace:  core,
 		Dashboards:       lovelace.NewReader(manager),
+		Logs:             logs.NewReader(supervisor.OpenLog),
 		Logbook:          core,
 		Lifecycle:        core,
 	})

@@ -29,3 +29,8 @@ Probes in `cmd/spike` (`SPIKE_EXTENDED=1`), research file and invented fixtures;
 `hassio_role: manager` in `addon/config.yaml` (manifest test pins it to exactly `manager`). Gateway allows GET on `/core/logs`, `/supervisor/logs`, `/host/logs` and `/addons/{slug}/logs` (slug grammar regexp), and `gateway_logroutes_test.go` walks the whole refused table. A deliberate loosening of the slug check or of the prefix check fails 4–6 subtests.
 **Surprise:** the caller guard (`TestGateway_AllowList_EveryEntryHasACaller`) cannot pass in a gateway-only box. The three log constants sit in `awaitingCaller`, an exemption that fails once a caller exists, so `P10-07` has to delete it. The parameterized App-log shape is not a map key, so that guard never sees it.
 **Left open:** not observed on the Pi. The App token's answer at `manager` is still only inferred from P10-02's admin-token run through Core's proxy; `P10-12` observes it.
+
+### 2026-12-04 · P10-07
+`internal/ha/logs.Reader` over `SupervisorClient.OpenLog`: `Range: entries=:-N:N` from a bounded int (clamped to 500), 64 KiB read cap, first-N lines kept, truncation marked; 403 → `ErrPolicyDenied`, unreachable → `ErrUpstreamUnavailable`, a dropped stream is an error, never a short log. Wired as `Options.Logs`; `awaitingCaller` deleted.
+**Surprise:** the caller guard reads method bodies, so the source→route switch had to sit inside `OpenLog` itself, and `internal/ha/*` subpackages do not count as "outside ha", so only the `supervisor.OpenLog` method value in `cmd/server` gives the routes a caller.
+**Left open:** the Range form `entries=:-N:N` is P10-02's admin-token observation; the App token at `manager` is observed at `P10-12`.

@@ -406,27 +406,10 @@ func TestGateway_AllowList_EveryEntryHasACaller(t *testing.T) {
 			continue
 		}
 		called := anyCalled(methodsByRoute[name], calledOutside)
-		if _, pending := awaitingCaller[name]; pending {
-			if called {
-				t.Errorf("%s now has a caller: delete it from awaitingCaller", name)
-			}
-			continue
-		}
 		if !called {
 			t.Errorf("allow-listed %s is reached by no SupervisorClient method that a production file outside internal/ha calls", name)
 		}
 	}
-}
-
-// awaitingCaller names the allow-list entries the plan deliberately lands
-// before their caller. Phase 10 splits the log routes (P10-06, the security
-// change, reviewed on its own) from the reader that calls them (P10-07) and
-// the tool above it (P10-08). The exemption expires itself: the test above
-// fails as soon as an entry gains a caller, so it cannot outlive its reason.
-var awaitingCaller = map[string]struct{}{
-	"SupervisorRouteCoreLogs":       {}, // P10-07
-	"SupervisorRouteSupervisorLogs": {}, // P10-07
-	"SupervisorRouteHostLogs":       {}, // P10-07
 }
 
 func anyCalled(methods []string, called map[string]bool) bool {

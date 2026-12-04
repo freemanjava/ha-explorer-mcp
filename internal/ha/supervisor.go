@@ -232,3 +232,123 @@ func supervisorStatusError(status int, route string) error {
 		return fmt.Errorf("%w: Supervisor GET %s: status %d", ErrUnsupported, route, status)
 	}
 }
+
+// LogSource names which Supervisor log a caller wants. A closed set: the route
+// is derived from it here, so no caller ever supplies a path (CLAUDE.md rule 2).
+type LogSource string
+
+// The four log sources of Phase 10 (D-10-4).
+const (
+	LogSourceCore       LogSource = "core"
+	LogSourceSupervisor LogSource = "supervisor"
+	LogSourceHost       LogSource = "host"
+	LogSourceApp        LogSource = "app"
+)
+
+// MaxLogEntries is the largest line count OpenLog will ask Supervisor for. It
+// is a safety net under the reader's own, smaller cap (logs.MaxLines): a
+// request beyond it is a programmer error, not something to pass on. P10-02
+// observed the default answer at 100 lines and 6–15 KB, so 1000 is generous.
+const MaxLogEntries = 1000
+
+// logsAccept is the only Accept header a log read sends. P10-02 showed
+// text/x-log changes nothing, so it is a constant, never a parameter.
+const logsAccept = "text/plain"
+
+// OpenLog starts a GET for the last entries lines of a Supervisor log and
+// returns the unread body. The caller reads it bounded and closes it; this
+// method never buffers a log whole, because a log has no honest upper size.
+//
+// Range is built from a bounded integer only and is what makes Supervisor cut
+// the read server-side (P10-02: "entries=:-N:N" halves the answer exactly).
+// Errors follow the log reader's contract rather than get's: Supervisor
+// unreachable is ErrUpstreamUnavailable, a 403 is ErrPolicyDenied (the role
+// does not grant this log), a 404 is ErrNotFound.
+func (c *SupervisorClient) OpenLog(ctx context.Context, source LogSource, app string, entries int) (io.ReadCloser, error) {
+	if entries < 1 || entries > MaxLogEntries {
+		return nil, fmt.Errorf("ha: log entries %d outside 1..%d", entries, MaxLogEntries)
+	}
+	// The switch lives in this method so the allow-list's caller check can see
+	// which client method reaches each route (F-49). app is read only for
+	// LogSourceApp; its grammar is enforced by checkSupervisorRoute below.
+	var route string
+	switch source {
+	case LogSourceCore:
+		route = SupervisorRouteCoreLogs
+	case LogSourceSupervisor:
+		route = SupervisorRouteSupervisorLogs
+	case LogSourceHost:
+		route = SupervisorRouteHostLogs
+	case LogSourceApp:
+		route = appLogsRoutePrefix + app + appLogsRouteSuffix
+	default:
+		return nil, fmt.Errorf("%w: unknown log source", ErrPolicyDenied)
+	}
+	if err := checkSupervisorRoute(http.MethodGet, route); err != nil {
+		return nil, err
+	}
+
+	cancel := context.CancelFunc(func() {})
+	if _, ok := ctx.Deadline(); !ok {
+		ctx, cancel = context.WithTimeout(ctx, defaultSupervisorTimeout)
+	}
+	if err := chargeRequest(ctx); err != nil {
+		cancel()
+		return nil, err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+route, nil)
+	if err != nil {
+		cancel()
+		return nil, fmt.Errorf("ha: building Supervisor request for %s: %w", route, err)
+	}
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	req.Header.Set("Accept", logsAccept)
+	req.Header.Set("Range", fmt.Sprintf("entries=:-%d:%d", entries, entries))
+
+	resp, err := c.http.Do(req)
+	if err != nil {
+		cancel()
+		// Not wrapped, as in get: a transport error can quote the URL.
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, fmt.Errorf("%w: GET %s", wrapDeadline(ctxErr), route)
+		}
+		return nil, fmt.Errorf("%w: Supervisor unreachable: GET %s", ErrUpstreamUnavailable, route)
+	}
+	if err := logStatusError(resp.StatusCode, route); err != nil {
+		_ = resp.Body.Close()
+		cancel()
+		return nil, err
+	}
+	return &cancelOnClose{ReadCloser: resp.Body, cancel: cancel}, nil
+}
+
+// logStatusError maps a log read's HTTP status onto the sentinels. A 2xx is
+// success (Supervisor answers 200, or 206 for a ranged read).
+func logStatusError(status int, route string) error {
+	switch {
+	case status >= 200 && status < 300:
+		return nil
+	case status == http.StatusUnauthorized:
+		return fmt.Errorf("%w: GET %s", ErrAuthFailed, route)
+	case status == http.StatusForbidden:
+		return fmt.Errorf("%w: Supervisor refused GET %s (403): the App's role does not grant it", ErrPolicyDenied, route)
+	case status == http.StatusNotFound:
+		return fmt.Errorf("%w: GET %s", ErrNotFound, route)
+	default:
+		return fmt.Errorf("%w: Supervisor GET %s: status %d", ErrUnsupported, route, status)
+	}
+}
+
+// cancelOnClose releases a request-scoped timeout when the body is closed,
+// not before: the deadline must keep covering the read.
+type cancelOnClose struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+func (c *cancelOnClose) Close() error {
+	err := c.ReadCloser.Close()
+	c.cancel()
+	return err
+}
