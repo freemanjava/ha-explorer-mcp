@@ -31,10 +31,43 @@ func TestDeviceTopics_BuiltFromBaseAndName(t *testing.T) {
 }
 
 func TestDeviceTopics_NameNotOneLevel_Unsupported(t *testing.T) {
-	for _, name := range []string{"", "a+b", "#", "a/b", "a\x00b", "\xff\xfe", strings.Repeat("x", 70000)} {
+	for _, name := range []string{
+		"", "a+b", "#", "a\x00b", "a\tb", "\xff\xfe", strings.Repeat("x", 70000),
+		"a//b", "/a", "a/", "bridge", "bridge/x", "Bridge/x", "x/set", "x/get/y", "x/SET", "x/availability", "x/Availability",
+	} {
 		_, err := deviceSubscriptions("zigbee2mqtt", name)
 		if !errors.Is(err, ErrInvalidDeviceName) || !errors.Is(err, ha.ErrUnsupported) {
 			t.Errorf("%q: err = %v, want ErrInvalidDeviceName (unsupported)", name, err)
+			continue
+		}
+		if !strings.Contains(err.Error(), "renaming the device in Zigbee2MQTT") {
+			t.Errorf("%q: reason lacks the rename hint: %v", name, err)
+		}
+	}
+	err := ValidateDeviceName("Secret Room/set")
+	if err == nil || strings.Contains(err.Error(), "Secret") {
+		t.Errorf("reason echoes the name: %v", err)
+	}
+}
+
+// D-10-12 #1: a name with '/' is read through exactly two exact filters; a
+// first level of set/get and a bare 'get' are grammar-valid.
+func TestDeviceTopics_SlashName_TwoExactFilters(t *testing.T) {
+	for name, want := range map[string][]string{
+		"a/b":   {"zigbee2mqtt/a/b", "zigbee2mqtt/a/b/availability"},
+		"set/x": {"zigbee2mqtt/set/x", "zigbee2mqtt/set/x/availability"},
+		"get":   {"zigbee2mqtt/get", "zigbee2mqtt/get/availability"},
+	} {
+		subs, err := deviceSubscriptions("zigbee2mqtt", name)
+		if err != nil {
+			t.Fatalf("%q: %v", name, err)
+		}
+		var got []string
+		for _, s := range subs {
+			got = append(got, s.topic)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%q: topics %v, want %v", name, got, want)
 		}
 	}
 }
@@ -42,7 +75,7 @@ func TestDeviceTopics_NameNotOneLevel_Unsupported(t *testing.T) {
 func TestDevice_InvalidName_NoConnectionMade(t *testing.T) {
 	b := newBroker(t, serveRetained(nil))
 	c := newTestClient(t, b.addr(), nil)
-	for _, name := range []string{"a/b", "+", "#", "x\x00"} {
+	for _, name := range []string{"a//b", "bridge/x", "+", "#", "x\x00"} {
 		if _, err := c.Device(context.Background(), name, 0); !errors.Is(err, ErrInvalidDeviceName) {
 			t.Errorf("%q: err = %v", name, err)
 		}

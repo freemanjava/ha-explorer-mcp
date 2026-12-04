@@ -96,3 +96,8 @@ Read Zigbee2MQTT 2.14.4 (commit 11eb3b1) in source; note `docs/research/2026-12-
 D-10-12 recorded: widen to `/` names under four rules (list membership, grammar, reserved levels, no overlap with another listed device); grammar, §4 T15 and `P10-18`'s DoD amended.
 **Surprise:** the risk is not reach (filters stay exact and under the ACL) but misattribution; the bare single-level name `bridge`, allowed today, falls to the same rule.
 **Left open:** group-name collisions (`bridge/groups` is outside the filter set) — F-73 `defer`.
+
+### 2026-12-04 · P10-18
+`mqtt.ValidateDeviceName` (grammar, reserved levels) called by the tool and by `deviceSubscriptions`; rule 4 overlap in `deviceListed`; each refusal has its own reason with the rename hint, none echoes the name.
+**Surprise:** a "reason never echoes the name" assertion fails for names like `bridge` or `#`, because the reason legitimately quotes the rule; the check uses a distinctive name instead.
+**Left open:** code was written before its tests this cycle (tests added and green before closing).
