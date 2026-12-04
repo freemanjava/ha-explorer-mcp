@@ -428,7 +428,7 @@ row and the README list with it, as Phase 09 did.
   is not built, so the scrubber gets no names and a registry name passes under `mask`/`deny`, as the
   description says; F-63.
 
-- [ ] **`P10-09` · Read-only MQTT subscriber** 🧠 (D-10-5)
+- [x] **`P10-09` · Read-only MQTT subscriber** 🧠 (D-10-5)
   `internal/mqtt/`: an MQTT 3.1.1 subset over TCP behind a `MessageReader` interface,
   with deadlines on every read.
   **DoD:** written red first, against an in-test fake broker.
@@ -449,6 +449,21 @@ row and the README list with it, as Phase 09 did.
       as a protocol error.
 
   `make check` green.
+  **As built (2026-12-04):** `internal/mqtt` (`client.go`, `packet.go`, `topic.go`, `errors.go`).
+  `MessageReader` has two reads, one short connection each: `Devices` subscribes to `<base>/bridge/devices`
+  only, `Device(name, listen)` to `<base>/<name>` and `<base>/<name>/availability`. #10's "exactly the three"
+  holds as the union of the two reads, and each SUBSCRIBE carries only members of the set. Splitting the reads
+  lets `P10-11` check a name against the device list before it subscribes to the name's topics, and keeps the
+  large `bridge/devices` payload out of the per-device byte budget. Messages carry a `Kind`, so no caller parses
+  topics. Encoding goes through `frame`, which refuses types outside `encodable`. A source test checks every
+  `frame`/`writePacket` call site and allows `conn.Write` only in `writePacket`. `*Client`'s method set is
+  pinned to `{Device, Devices}`. Errors wrap the `internal/ha` sentinels the MCP layer already classifies:
+  `ErrRefused` is unsupported, `ErrProtocol` is unexpected-message, `ErrPacketTooLarge` is response-too-large.
+  CONNACK code 3 (service unavailable) is transient, so it maps to upstream-unavailable, not a refusal.
+  A retained read stops at `RetainedWait` after SUBACK, or earlier once every topic has delivered its retained
+  message. A packet cut off at the window's end marks the read `Truncated`. PINGREQ goes out at half the
+  keep-alive. The caps (`MaxMessages` 100, `MaxReadBytes` 2 MiB, `MaxListen` 60 s, `RetainedWait` 1 s) are
+  starting values for `P10-12` to measure. Nothing in `cmd/server` uses the package yet (`P10-10`, `P10-11`).
 
 - [ ] **`P10-10` · Broker options and install docs** (D-10-8) `blocked:P10-09`
   The App schema gains the D-10-8 options, loaded once with the password held in memory

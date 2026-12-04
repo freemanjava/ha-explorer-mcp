@@ -1329,3 +1329,10 @@ is a change to D-05-3 and wants its own decision.
 **Impact:** under `mask`/`deny` a name the registry knows reaches the agent in log text. No secret and no address: those are scrubbed. The tool description says only registry-known names are masked, which is currently untrue.
 **Triage:** `queue-next`
 **Outcome:** to be planned: a name-set builder in `cmd/server` or `mcp`, a length floor (closes F-61), wired into `get_logs`, and `get_dashboard`'s templates if wanted.
+
+### F-64 · `NEXT.md` does not name the default and stronger models · 2026-12-04
+**Kind:** `inconsistency`
+**What:** `METHOD.md` §model choice says "`NEXT.md` names both models once, in project facts". `NEXT.md` has no such line. Its pointer and queue say only "stronger"/"default", so a session's model gate cannot be checked against a name. Found at `P10-09`'s gate, which passed only because the owner had just switched to the strongest model.
+**Impact:** small. A session on the wrong model cannot tell from the plan. Fixing it means adding one line.
+**Triage:** `queue-next`
+**Outcome:** owner names the two models at the next `plan`/`status`; one line in `NEXT.md`.

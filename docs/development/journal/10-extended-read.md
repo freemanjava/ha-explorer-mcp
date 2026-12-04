@@ -39,3 +39,8 @@ Probes in `cmd/spike` (`SPIKE_EXTENDED=1`), research file and invented fixtures;
 `get_logs` (25th tool) over `logs.LogReader`: closed source set, `app` iff `source=app`, slug grammar and installed-set check, `lines` 0–500. One process `TextScrubber`, applied per line; counts in `Scrubbed`; text only in `untrusted_text`.
 **Surprise:** the SDK validates output against the inferred schema, so a nil `Scrubbed` map failed as `null` where `object` was wanted; it is always a map now.
 **Left open:** registry names (D-10-7) are not wired, so they pass under `mask`/`deny` (F-63). The 512 KiB response cap is above the reader's 64 KiB, so it is a guard that only a different reader would trip.
+
+### 2026-12-04 · P10-09
+`internal/mqtt`: a 3.1.1 subscriber subset. It encodes CONNECT, SUBSCRIBE, PINGREQ and DISCONNECT only, through `frame`'s table, and a source test pins every call site. Two reads: `Devices` (bridge/devices) and `Device(name, listen)` (state + availability). Errors wrap the `ha` sentinels. Tested against a fake broker over real TCP.
+**Surprise:** MQTT has no end-of-retained marker. "Retained only" is a timed window after SUBACK, cut short once every exact filter has delivered its one retained message, so a topic with nothing retained always costs the full `RetainedWait`.
+**Left open:** some brokers accept a SUBSCRIBE the ACL denies (SUBACK 0x00) and then deliver nothing, which would read as "none retained". With `P10-10`'s `topic read <base>/#` ACL that cannot happen; `P10-12` observes a misconfigured user on Mosquitto. Not wired into `cmd/server`.
