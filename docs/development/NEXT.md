@@ -3,7 +3,7 @@
 <!-- BOUNDED FILE — rewritten in place, never appended to. Keep under ~100 lines.
      Anything that grows goes to journal/. This file is read by every session. -->
 
-**▶ Active:** `P10-16` · Verify Zigbee2MQTT's friendly-name rules and the topics under its base — phase file `docs/development/phases/10-extended-read.md` · default model (Sonnet 5.5) · no flags · F-69.
+**▶ Active:** `P10-17` · Security review: device names with `/` (D-10-12) — phase file `docs/development/phases/10-extended-read.md` · stronger model (Opus 5.5) · 🧠 · F-69. Evidence: `docs/research/2026-12-04-z2m-friendly-names.md`.
 **Models:** default **Sonnet 5.5** (`claude-sonnet-5-5`) · stronger **Opus 5.5** (`claude-opus-5-5`), for 🧠 boxes and `plan` sessions. Owner, 2026-12-04 (F-64).
 v1.0 is cut in the tree; the owner tags `v1.0.0` and pushes. v1.1 is set to `1.1.0` in the tree: the owner merges, tags `v1.1.0` and pushes, which rebuilds the final image. v1.2 is set to `1.2.0` in the tree (`P10-12`): the owner reviews, merges, tags `v1.2.0` and pushes.
 
@@ -21,14 +21,13 @@ cycle. Remove a row when its task closes.
 
 | # | id | task | phase | model | flags |
 |--:|----|------|-------|-------|-------|
-| 1 | `P10-16` | Verify Zigbee2MQTT's friendly-name rules and base topics (F-69) | 10 | Sonnet 5.5 | — |
-| 2 | `P10-17` | Security review: device names with `/` (D-10-12) | 10 | Opus 5.5 | 🧠 `blocked:P10-16` |
-| 3 | `P10-18` | `get_mqtt_messages` applies D-10-12 | 10 | Sonnet 5.5 | `blocked:P10-17` |
-| 4 | `P10-19` | Verify the `custom:button-card` shapes behind `entities: null` (F-68) — owner at the Pi | 10 | Sonnet 5.5 | — |
-| 5 | `P10-21` | Verify how the Mosquitto App applies a custom ACL (F-66) — owner at the Pi | 10 | Sonnet 5.5 | — |
-| 6 | `P10-20` | Lovelace mapper: resolvable button-card entities, "could not map" ≠ "none" | 10 | Sonnet 5.5 | `blocked:P10-19` |
-| 7 | `P10-22` | `INSTALL.md` §5: the ACL steps as observed | 10 | Sonnet 5.5 | `blocked:P10-21` |
-| 8 | `P10-23` | Observe on the Pi and set the version | 10 | Sonnet 5.5 | `live-verify` `blocked:P10-18,P10-20,P10-22` |
+| 1 | `P10-17` | Security review: device names with `/` (D-10-12) | 10 | Opus 5.5 | 🧠 |
+| 2 | `P10-18` | `get_mqtt_messages` applies D-10-12 | 10 | Sonnet 5.5 | `blocked:P10-17` |
+| 3 | `P10-19` | Verify the `custom:button-card` shapes behind `entities: null` (F-68) — owner at the Pi | 10 | Sonnet 5.5 | — |
+| 4 | `P10-21` | Verify how the Mosquitto App applies a custom ACL (F-66) — owner at the Pi | 10 | Sonnet 5.5 | — |
+| 5 | `P10-20` | Lovelace mapper: resolvable button-card entities, "could not map" ≠ "none" | 10 | Sonnet 5.5 | `blocked:P10-19` |
+| 6 | `P10-22` | `INSTALL.md` §5: the ACL steps as observed | 10 | Sonnet 5.5 | `blocked:P10-21` |
+| 7 | `P10-23` | Observe on the Pi and set the version | 10 | Sonnet 5.5 | `live-verify` `blocked:P10-18,P10-20,P10-22` |
 
 **Ordering rationale (2026-12-04, `plan` for F-66/F-68/F-69).** Each finding rests on a fact nobody has observed, so
 each chain opens with a verify box. F-69's chain goes first: it needs no owner time, and its review (`P10-17`) is the
@@ -91,7 +90,7 @@ done
 | 07 | Controlled Change (Admin) — gated | 0 / 1 |
 | 08 | v1.0 Release | 39 / 39 |
 | 09 | Automation Logic & Trace Steps | 15 / 15 |
-| 10 | Extended Read (Dashboards, Logs, MQTT) — gate opened | 26 / 34 |
+| 10 | Extended Read (Dashboards, Logs, MQTT) — gate opened | 27 / 34 |
 
 Counts include each phase's decision entries, which are boxes too. Phase 08's
 ticks are D-08-1…D-08-20, P8-01, P8-02, P8-03, P8-04, P8-05, P8-07, P8-08, P8-09, P8-10, P8-11, P8-12, P8-13, P8-14, P8-15, P8-16, P8-17, P8-18, P8-06 and P8-19.
@@ -103,7 +102,7 @@ explicit owner decision plus a fresh security review, and need v1 usage data. Ph
 Phase 10 (extended read, F-58) widens the read surface: the owner answered D-10-1…D-10-3 on 2026-12-03; the
 security review half of its gate closed with `P10-01` (ADR-014, §4 T11–T16); code lands only within its allow/deny table.
 
-Last refreshed: 2026-12-04 (`plan` for F-66/F-68/F-69)
+Last refreshed: 2026-12-04 (`P10-16`)
 
 ## Open findings
 
@@ -129,8 +128,8 @@ usage data), **F-43** (TLS; re-triage with remote access), **F-44** (configurabl
 
 Last 5 closed tasks, one line each. Older entries live in `journal/`.
 
+- 2026-12-04 · `P10-16` — read Zigbee2MQTT 2.14.4 source: validation refuses no reserved words (`bridge/…`, `x/set` accepted), a `/` makes topic levels, `bridge/info` strips three credentials; note `docs/research/2026-12-04-z2m-friendly-names.md`.
 - 2026-12-04 · `P10-12` — measured on the Pi under `mask`/`allow`/`deny`; F-67 fixed (30 s window, `ClassLiveRead`, 40 s deadline); note `docs/research/2026-12-04-extended-read-on-pi.md`; version `1.2.0`; F-68…F-72 filed.
 - 2026-12-04 · `P10-15` — `unsupportedLog` returns `Scrubbed: {}` so unsupported `get_logs` answers pass the output schema; tested through the in-memory server, refusal and unknown slug stay errors.
 - 2026-12-04 · `P10-11` — `get_mqtt_messages` (26th tool): name checked against retained `bridge/devices`, payloads scrubbed with the registry name set into `untrusted_text`, topic never returned; `Options.MQTT`/`MQTTDisabledReason` wired in `cmd/server`.
 - 2026-12-04 · `P10-14` — `githooks/check-identity` (pending / range / email) with shell test in `make check`; pre-commit and CI `identity` job call it; `make check` fails without `core.hooksPath=githooks` unless `CI`.
-- 2026-12-04 · `P10-13` — registry name set built per call in `internal/mcp/names.go`, floor in the classifier, wired into `get_logs`; unreadable registry fails the call under `mask`/`deny`.

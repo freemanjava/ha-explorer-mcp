@@ -86,3 +86,8 @@ fixes the exact allow/deny lists the code boxes implement. `P10-02` before any r
 has observed. `P10-03` is shared by all three tools and needs no facts. Then dashboards end to end (no new permission),
 logs (the `manager` role), MQTT last (new credential and new protocol code). `P10-12` last: one Pi deploy observes all
 three. `defer`s re-triaged, unchanged: no trigger fired (F-43 is re-triaged inside `P10-01`).
+
+### 2026-12-04 · P10-16
+Read Zigbee2MQTT 2.14.4 (commit 11eb3b1) in source; note `docs/research/2026-12-04-z2m-friendly-names.md`. No Pi observation.
+**Surprise:** validation has no reserved words; the get/set regex excludes only `bridge/`, so `bridge/state` or `x/set` are legal names that collide.
+**Left open:** the rest of `bridge/info`'s settings copy was not audited for sensitive fields.
