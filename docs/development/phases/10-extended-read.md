@@ -567,7 +567,7 @@ row and the README list with it, as Phase 09 did.
 
   `make check` green.
 
-- [ ] **`P10-14` · Commit-identity checks in the hook and CI; a missing hook fails `make check`** (D-10-10) — F-59
+- [x] **`P10-14` · Commit-identity checks in the hook and CI; a missing hook fails `make check`** (D-10-10) — F-59
   New `githooks/check-identity`; changes to `githooks/pre-commit`, to the
   `.github/workflows/ci.yml` `secrets` job (full-depth checkout for the range) and to the
   `Makefile`'s `check`. No Go code. CLAUDE.md's secret-scanning section names both new

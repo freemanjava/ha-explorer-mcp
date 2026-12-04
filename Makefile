@@ -4,7 +4,21 @@ BIN_DIR := bin
 
 # The gate. `make check` must be green before any task box is ticked.
 .PHONY: check
-check: build vet lint test
+check: hooks identity build vet lint test
+
+# A clone that skipped `git config core.hooksPath githooks` has no secret or
+# identity check at commit time. CI sets CI and has no hooks: its own jobs are
+# the layer there (D-10-10).
+.PHONY: hooks
+hooks:
+	@if [ -z "$$CI" ] && [ "$$(git config core.hooksPath)" != "githooks" ]; then \
+		echo "core.hooksPath is not githooks — run: git config core.hooksPath githooks"; \
+		exit 1; \
+	fi
+
+.PHONY: identity
+identity:
+	@sh githooks/check-identity-test
 
 # -o $(BIN_DIR)/ keeps `go build ./...` from dropping main-package binaries
 # into the repository root.

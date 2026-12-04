@@ -98,6 +98,10 @@ file when running as an App). No config file is read from `/config` — ever.
   - **CI:** `.github/workflows/ci.yml`'s `secrets` job runs `gitleaks-action`
     on every push and PR — the layer a clone that skipped the hook can't
     bypass.
+  - **Commit identity** (D-10-10): `githooks/check-identity` refuses any author or
+    committer email that is not a GitHub noreply address. The pre-commit hook runs it
+    on the pending commit, CI's `identity` job runs it over the pushed range, and
+    `make check` fails when `core.hooksPath` is not `githooks` (unless `CI` is set).
   Neither layer is a substitute for judgment: real HA data (entity ids, area
   names, tokens) must never enter a commit, test fixture, or doc in the first
   place — rule 6 and rule 4 below apply here too, not just to the running

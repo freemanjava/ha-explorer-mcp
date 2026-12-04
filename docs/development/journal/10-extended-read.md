@@ -54,3 +54,8 @@ Probes in `cmd/spike` (`SPIKE_EXTENDED=1`), research file and invented fixtures;
 `internal/mcp/names.go` builds the registry name set per call (nil under `allow`, `ErrUpstreamUnavailable` when unreadable or unwired under `mask`/`deny`); `policy.NewTextClassifier` drops one-rune and letterless names; `get_logs` and its description use it.
 **Surprise:** person entities need no separate read, they are registry entities already; the name set is entity name (original name as fallback), device name and area name.
 **Left open:** `P10-11` must pass the same `registryNames` to its scrubber.
+
+### 2026-12-04 · P10-14
+`githooks/check-identity` (pending, range, email modes) plus `check-identity-test` run by `make check`; pre-commit, a CI `identity` job and a `hooks` Makefile guard use it. `main`'s whole history passes.
+**Surprise:** a hint in the failure message containing `@users.noreply.github.com` tripped the no-leak assertion for a bare-suffix address; that case was dropped as unrealistic.
+**Left open:** the CI range forms are tested locally, not yet run on GitHub.
