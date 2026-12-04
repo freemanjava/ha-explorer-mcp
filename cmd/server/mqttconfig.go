@@ -53,6 +53,15 @@ type mqttSettings struct {
 	disabledReason string
 }
 
+// reader returns the client as the interface the tool takes, keeping a disabled
+// broker a nil interface: a typed nil would pass the tool's nil check and panic.
+func (m mqttSettings) reader() mqtt.MessageReader {
+	if m.client == nil {
+		return nil
+	}
+	return m.client
+}
+
 // loadMQTT reads the D-10-8 options once. Unset host means disabled, not an
 // error; a malformed value or a wildcard base topic refuses start-up, naming
 // the option and never a value (rule 4).

@@ -133,7 +133,8 @@ These are the product, not preferences. Violating one is not a style issue.
    template text verbatim in `untrusted_template` fields only under `allow`,
    never under `mask` or `deny` (D-09-2, D-09-5, D-09-6). `get_logs` returns log
    text under every profile, scrubbed of secrets (and of identifiers outside
-   `allow`), in `untrusted_text` (D-10-3). Nothing here reads it.
+   `allow`), in `untrusted_text` (D-10-3); `get_mqtt_messages` does the same for
+   MQTT payloads. Nothing here reads it.
 7. **Never fabricate.** An unavailable source returns `unsupported` with a
    reason. An empty list means "none", never "could not check".
 

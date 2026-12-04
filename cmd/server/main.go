@@ -119,13 +119,15 @@ func run() error {
 		Repairs:      core,
 		History:      core,
 
-		AutomationDetail: core,
-		AutomationLogic:  core,
-		AutomationTrace:  core,
-		Dashboards:       lovelace.NewReader(manager),
-		Logs:             logs.NewReader(supervisor.OpenLog),
-		Logbook:          core,
-		Lifecycle:        core,
+		AutomationDetail:   core,
+		AutomationLogic:    core,
+		AutomationTrace:    core,
+		Dashboards:         lovelace.NewReader(manager),
+		Logs:               logs.NewReader(supervisor.OpenLog),
+		MQTT:               broker.reader(),
+		MQTTDisabledReason: broker.disabledReason,
+		Logbook:            core,
+		Lifecycle:          core,
 	})
 	// mcp.Run already treats any way an established session ends — cancelled
 	// context, clean disconnect, or a client dying mid-request — as a normal
