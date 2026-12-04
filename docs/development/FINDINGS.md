@@ -1349,7 +1349,7 @@ is a change to D-05-3 and wants its own decision.
 **What:** `INSTALL.md` §5 tells the owner to give the App a read-only Mosquitto login with `topic read zigbee2mqtt/#`. For the `P10-12` Pi run the owner chose (2026-12-04) to create the login **without** the ACL: an `acl_file` on the Mosquitto App may deny every client not listed in it, which could cut off Home Assistant and Zigbee2MQTT. How the Mosquitto App combines its own ACL with a custom one was not verified.
 **Impact:** during the run the login has the broker's default rights, so read-only rests on the binary alone (no PUBLISH encoder, D-10-4), not on a second layer. Defence in depth is missing until the ACL lands.
 **Triage:** `queue-next`
-**Outcome:** the owner asked for a separate task: observe how the Mosquitto App applies a custom ACL (`verify`), then add it and update `INSTALL.md` §5 if the steps differ.
+**Outcome:** the owner asked for a separate task: observe how the Mosquitto App applies a custom ACL (`verify`), then add it and update `INSTALL.md` §5 if the steps differ. Planned 2026-12-04: `P10-21` (verify, source and Pi), `P10-22` (§5 as observed), `P10-23` (observed in place). Closes when `P10-23` closes.
 
 ### F-67 · `get_mqtt_messages` live window can exceed the call's own deadline · 2026-12-04
 **Kind:** `defect`
@@ -1363,14 +1363,14 @@ is a change to D-05-3 and wants its own decision.
 **What:** On the Pi's default dashboard (`1.2.0-rc1`, all three profiles) several `custom:button-card` entries come back with `Entities: null` and no children, next to others that carry one entity. The entity is probably set through a template or a nested key the mapper does not read. By observation only; the card config was not inspected.
 **Impact:** a card naming a stale or removed entity through that route is invisible to the tool, which is its stated purpose. `null` reads as "names none", not "could not map".
 **Triage:** `queue-next`
-**Outcome:** open. Needs the card's raw shape (verify) before a mapper change.
+**Outcome:** planned 2026-12-04: `P10-19` (verify the card shapes), `P10-20` (mapper: resolve template-inherited entities, mark unresolved, `[]` not `null`), `P10-23` (observed on the Pi). Closes when `P10-23` closes.
 
 ### F-69 · Zigbee2MQTT names containing `/` cannot be read by `get_mqtt_messages` · 2026-12-04
 **Kind:** `scope`
 **What:** a friendly name with `/` is `unsupported` before any subscription (by design: it would build a topic with an extra level). Zigbee2MQTT allows such names, and at least one device on the Pi carries one. The call costs 0 ms and is audited as a success.
 **Impact:** those devices have no MQTT evidence through this tool; users will hit it. No leak.
 **Triage:** `queue-next`
-**Outcome:** open. The answer to settle is whether a name with `/` can be addressed safely (the topic is built inside `internal/mqtt`), or the reason should say so plainly.
+**Outcome:** planned 2026-12-04: `P10-16` (verify Zigbee2MQTT's name rules and base topics), `P10-17` (🧠 review, D-10-12: widen or keep with a plain reason), `P10-18` (implement), `P10-23` (observed on the Pi). Closes when `P10-23` closes.
 
 ### F-70 · The text scrubber masks a protocol key that equals a registry name (`linkquality`) · 2026-12-04
 **Kind:** `inconsistency`
