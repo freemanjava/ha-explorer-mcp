@@ -631,7 +631,7 @@ row and the README list with it, as Phase 09 did.
 <!-- 2026-12-04 `plan` for F-66, F-68, F-69. Each finding rests on a fact nobody has
      observed, so each chain opens with a verify box; the boxes after it follow that note. -->
 
-- [ ] **`P10-16` · Verify Zigbee2MQTT's friendly-name rules and the topics under its base** — F-69
+- [x] **`P10-16` · Verify Zigbee2MQTT's friendly-name rules and the topics under its base** — F-69
   Evidence only, no code. This is the fact `P10-17` decides on. Read it from Zigbee2MQTT's source,
   pinned to the version the Pi runs (`list_apps` gives the version, not the name). Answer each
   question with a source link, or mark it unanswered:
