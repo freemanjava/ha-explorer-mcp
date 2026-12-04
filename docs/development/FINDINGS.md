@@ -1300,7 +1300,7 @@ is a change to D-05-3 and wants its own decision.
 **What:** Two commits on public `main` (`de02736`, 2026-12-01, and `a87dd06`, 2026-12-03, both Phase 10 planning) carried the owner's personal email as author and committer. Every earlier commit uses the GitHub `noreply` address. Cause: this clone had no local `user.email`, so git fell back to the global identity. Neither layer caught it. `githooks/pre-commit` runs `gitleaks protect --staged`, and CI's `secrets` job runs `gitleaks-action`; both scan file content, never commit metadata. Worse, `core.hooksPath` was unset in this clone, so the local hook never ran at all; only CI was scanning. The hook is opt-in per clone, and nothing notices when it is off. Anyone can read the address from `https://github.com/<owner>/<repo>/commit/<sha>.patch`, no code reading needed. Found 2026-12-03 in a leak audit; gitleaks over all 144 commits found no secret in any file.
 **Impact:** Personal identity is exposed publicly. The repository's history was already rebuilt once to scrub exactly this (CLAUDE.md, secret scanning). Immediate remediation is done outside this finding: the clone's local `user.email` is now `noreply`, the two commits and PR #83's merge were recreated with identical trees, and the owner force-pushes them and asks GitHub Support to purge the old SHAs, which `refs/pull/83/head` keeps reachable. What remains open is the gap itself, which will recur in the next clone or on the next machine.
 **Triage:** `queue-next`
-**Outcome:** Proposed fix, two layers like the existing gitleaks pair. (1) `githooks/pre-commit` refuses a commit whose `git var GIT_AUTHOR_IDENT` or `GIT_COMMITTER_IDENT` email is not a `users.noreply.github.com` address. It fails closed, and the check is identity-shape only, so the hook itself never names the personal address. (2) CI's `secrets` job fails a push or PR containing any commit whose author or committer email is outside the noreply set (`noreply@github.com` for web-flow merges). The owner also enables GitHub's "Block command line pushes that expose my email". (3) Something makes a missing hook visible: for example, `make check` fails when `core.hooksPath` is not `githooks`. CLAUDE.md's secret-scanning section names the new checks. Becomes a task at the next `plan`.
+**Outcome:** Proposed fix, two layers like the existing gitleaks pair. (1) `githooks/pre-commit` refuses a commit whose `git var GIT_AUTHOR_IDENT` or `GIT_COMMITTER_IDENT` email is not a `users.noreply.github.com` address. It fails closed, and the check is identity-shape only, so the hook itself never names the personal address. (2) CI's `secrets` job fails a push or PR containing any commit whose author or committer email is outside the noreply set (`noreply@github.com` for web-flow merges). The owner also enables GitHub's "Block command line pushes that expose my email". (3) Something makes a missing hook visible: for example, `make check` fails when `core.hooksPath` is not `githooks`. CLAUDE.md's secret-scanning section names the new checks. **Planned 2026-12-04:** became D-10-10 and `P10-14`; closes `done` when `P10-14` closes. The GitHub email-privacy push block stays the owner's action, outside the tree.
 
 ### F-60 · `lovelace/config` with `url_path` returned the default dashboard's bytes · 2026-12-03
 **Kind:** `unknown`
@@ -1313,8 +1313,8 @@ is a change to D-05-3 and wants its own decision.
 **Kind:** `defect`
 **What:** `P10-03`: `policy.NewTextClassifier` drops only blank names, and `redact.NewTextScrubber` drops only empty secrets (`internal/policy/text.go`, `internal/redact/text.go`). A device named `1` turns `retry 1 of 3` into `retry [masked:registry_name_…] of 3` under `mask`/`deny`. A one-character broker password `a` turns every `a` into `[redacted]` under every profile, `allow` included.
 **Impact:** no leak: it fails toward hiding more. A log or dashboard text can become unreadable on an installation with a degenerate name or secret. Most likely with short device names (`TV`, `1`). A short secret is unlikely.
-**Triage:** `defer`
-**Outcome:** re-triage when the name set's builder lands (`P10-05`/`P10-08`), which is where a minimum name length belongs. A secret floor is not wanted: an exact-value secret must be stripped whatever its length (rule 4).
+**Triage:** `queue-next`
+**Outcome:** re-triaged `defer` → `queue-next` at the 2026-12-04 `plan`, with F-63. The name half became D-10-9's floor (one rune, or no letter, is dropped) in `P10-13`; closes `done` when `P10-13` closes. The secret half is settled as no change: an exact-value secret must be stripped whatever its length (rule 4).
 
 ### F-62 · `::` forms read as IPv6, so `std::x` and `[::]` get masked · 2026-12-04
 **Kind:** `defect`
@@ -1328,11 +1328,11 @@ is a change to D-05-3 and wants its own decision.
 **What:** `P10-08` builds the `TextScrubber` with no `TextClassifier` names (`internal/mcp/log_tools.go`, `scrubLines`), so a person, device, entity or area name in a log line passes under `mask` and `deny`. D-10-3 and D-10-7 want them tokenized there. Building the set needs the registry readers (`Options.Inventory`, `Areas`, `States`) and a minimum-length rule (F-61).
 **Impact:** under `mask`/`deny` a name the registry knows reaches the agent in log text. No secret and no address: those are scrubbed. The tool description says only registry-known names are masked, which is currently untrue.
 **Triage:** `queue-next`
-**Outcome:** to be planned: a name-set builder in `cmd/server` or `mcp`, a length floor (closes F-61), wired into `get_logs`, and `get_dashboard`'s templates if wanted.
+**Outcome:** planned 2026-12-04: became D-10-9 and `P10-13` (builder in `internal/mcp/names.go`, floor in `policy.NewTextClassifier`, wired into `get_logs`; `P10-11` reuses it). `get_dashboard` is not wired: its model holds no free text, and templates ship only under `allow`. Closes `done` when `P10-13` closes.
 
 ### F-64 · `NEXT.md` does not name the default and stronger models · 2026-12-04
 **Kind:** `inconsistency`
 **What:** `METHOD.md` §model choice says "`NEXT.md` names both models once, in project facts". `NEXT.md` has no such line. Its pointer and queue say only "stronger"/"default", so a session's model gate cannot be checked against a name. Found at `P10-09`'s gate, which passed only because the owner had just switched to the strongest model.
 **Impact:** small. A session on the wrong model cannot tell from the plan. Fixing it means adding one line.
-**Triage:** `queue-next`
-**Outcome:** owner names the two models at the next `plan`/`status`; one line in `NEXT.md`.
+**Triage:** `done`
+**Outcome:** closed `done` by the 2026-12-04 `plan`: the owner named default = Sonnet 5.5 and stronger = Opus 5.5, now one line in `NEXT.md`'s project facts.

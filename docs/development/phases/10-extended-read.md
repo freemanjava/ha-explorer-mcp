@@ -252,6 +252,40 @@ overturn them at review.
   **Rejected:** discovery through `/services/mqtt`. It is zero-config, but it is exactly
   the credential the design notes forbid.
 
+- [x] **D-10-9 — The name set is built per request from the cached readers, with a floor in the classifier, and fails closed** — agent, 2026-12-04 `plan` (F-63, F-61)
+  The builder is `internal/mcp/names.go`. It collects D-10-7's names (person entities, plus
+  the user-visible names of devices, entities and areas) through the readers `Options`
+  already holds. It lives in `mcp` because those readers are `Options` fields; `policy`
+  receives names and never fetches them (`P10-03`). The set is rebuilt on every call that
+  needs it, so a rename shows up within the readers' own TTL rather than at a restart, and
+  no new cache exists. Under `allow` it is never built: names pass there, and the read
+  would cost the Pi for nothing. Under `mask` or `deny`, a failed read fails the tool with
+  `ErrUpstreamUnavailable`. Text with names left in, passed off as masked, would break the
+  profile's promise (rules 3 and 7). The floor sits in `policy.NewTextClassifier`, so every
+  caller gets it. It drops a name of one rune, and a name with no letter in it (`1`, `12`,
+  `#3`). Two-rune names (`TV`, a two-character CJK name) stay: masking `TV` costs a little
+  readability, but missing a two-character personal name is a leak. Secrets get no floor
+  (rule 4, F-61).
+  **Rejected:** a set built once at startup, which goes stale after a rename (Appendix B).
+  Falling back to unmasked text marked `partial`, which leaks with a flag attached. A
+  three-rune floor, which drops real CJK names.
+
+- [x] **D-10-10 — Commit identity is checked as content is: in the hook, in CI, and a missing hook fails `make check`** — agent, 2026-12-04 `plan` (F-59)
+  An allowed email ends in `@users.noreply.github.com` or is exactly `noreply@github.com`
+  (GitHub's web-flow committer on merges). Any other email is refused, whoever made the
+  commit. That includes a contributor's PR from a personal address, which is intended on a
+  public repository whose history has been rebuilt once already. One script,
+  `githooks/check-identity`, does the shape test. `githooks/pre-commit` calls it for the
+  pending author and committer (`git var`), and CI's `secrets` job calls it over the pushed
+  range. On a failure it names the field, never the address, because CI logs are public.
+  `make check` fails when `core.hooksPath` is not `githooks`, unless `CI` is set (GitHub
+  sets it; CI has no hooks and checks with its own layer).
+  **Rejected:** an allow-list naming the owner's address, which would put that address in
+  the repository. A warning instead of a failure: per F-59, nothing noticed the hook was
+  off. `.mailmap`, which changes how names are displayed but not the published patch.
+  **Owner-side, outside the tree:** GitHub's "Block command line pushes that expose my
+  email".
+
 ## Tasks
 
 Ordered in `NEXT.md`. Each tool box moves the catalog count, the architecture doc §9
@@ -482,11 +516,12 @@ row and the README list with it, as Phase 09 did.
   log-redaction secrets; the startup line shows address and base topic only. `addon/config.yaml` schema: optional
   `str?`/`port?`/`password?`, no defaults. `docs/INSTALL.md` §5. The client is built but not yet passed to `mcp.Options`.
 
-- [ ] **`P10-11` · Tool `get_mqtt_messages`** (D-10-4, D-10-3, D-10-5) `blocked:P10-02,P10-03,P10-10`
+- [ ] **`P10-11` · Tool `get_mqtt_messages`** (D-10-4, D-10-3, D-10-5, D-10-9) `blocked:P10-02,P10-03,P10-10,P10-13`
   `internal/mcp/mqtt_tools.go`, plus a catalog row. `device` is checked against the
   friendly names in retained `<base>/bridge/devices`; an unknown one → `ErrNotFound`.
   The retained read comes first; `listen_seconds > 0` adds a bounded live window.
-  Payloads go through the scrubber and return as `untrusted_text`. The catalog count
+  Payloads go through the scrubber, with `P10-13`'s registry name set, and return as
+  `untrusted_text`. The catalog count
   goes to 26, with §9 and the README moving too. CLAUDE.md rule 6 names MQTT payloads.
   **DoD:** written red first.
   1. Parity, including that no topic or pattern parameter exists.
@@ -495,12 +530,12 @@ row and the README list with it, as Phase 09 did.
   4. No retained message → an explicit "none retained", distinct from "could not
      check".
   5. The `listen_seconds` cap holds.
-  6. Scrubbing per profile holds.
+  6. Scrubbing per profile holds, registry names included (D-10-9's fail-closed rule).
   7. The byte cap → `truncated`.
 
   `make check` green.
 
-- [ ] **`P10-12` · Observe on the Pi, measure, ship v1.2** `live-verify` `blocked:P10-05,P10-08,P10-11`
+- [ ] **`P10-12` · Observe on the Pi, measure, ship v1.2** `live-verify` `blocked:P10-05,P10-08,P10-11,P10-13`
   Deploy with `manager` and the broker user, and record what Supervisor shows for the
   App's security rating. Re-run an F-58-shaped question (a dashboard button disagreeing
   with a light) and record whether the answer cites dashboard config, a Zigbee2MQTT log
@@ -510,6 +545,50 @@ row and the README list with it, as Phase 09 did.
   **DoD:** `docs/research/2026-12-xx-extended-read-on-pi.md` exists with measured sizes,
   ids withheld. Caps and budget classes cite it. All three tools return non-empty
   evidence under `allow` and the masked form under `deny`. `make check` green.
+
+- [ ] **`P10-13` · Registry name set for the text scrubber** (D-10-7, D-10-9) — F-63, F-61
+  New `internal/mcp/names.go` builds the set (D-10-9). `policy.NewTextClassifier` gains the
+  floor. `get_logs` builds a classifier per request and passes it to `Scrub`, and its
+  description now states plainly that registry-known names are masked under `mask`/`deny`.
+  `get_dashboard` is untouched: its model holds no free text, and templates ship only under
+  `allow`, where names pass anyway (D-10-6, D-09-6).
+  **DoD:** written red first.
+  1. Under `mask` and `deny`, a log line carrying a device, an entity, an area and a person
+     name comes back with each one tokenized. Under `allow` it is unchanged, and the fake
+     readers record no call.
+  2. The set is built per call: a fake device renamed between two calls has its new name
+     masked on the second.
+  3. Under `mask`/`deny`, a failing reader → `ErrUpstreamUnavailable`, and no line text is
+     in the result.
+  4. Floor: names `1`, `12` and `a` are dropped, so `retry 1 of 3` passes. `TV` and a
+     two-rune CJK name are still masked.
+  5. A name made of regex metacharacters or prompt-like text matches literally, as data.
+  6. A one-character secret is still stripped (rule 4; no floor for secrets).
+
+  `make check` green.
+
+- [ ] **`P10-14` · Commit-identity checks in the hook and CI; a missing hook fails `make check`** (D-10-10) — F-59
+  New `githooks/check-identity`; changes to `githooks/pre-commit`, to the
+  `.github/workflows/ci.yml` `secrets` job (full-depth checkout for the range) and to the
+  `Makefile`'s `check`. No Go code. CLAUDE.md's secret-scanning section names both new
+  checks and the `make check` guard. This is repository hygiene, not read surface. It sits
+  in this phase because this phase is the open one.
+  **DoD:**
+  1. A shell test, run by `make check`: `x@users.noreply.github.com` and
+     `noreply@github.com` pass. `a@example.com`, `noreply@github.com.example.io` and
+     `users.noreply.github.com@example.io` fail. The failure message names the field and
+     never the address.
+  2. In a scratch repository, the pre-commit hook refuses a commit whose author email is
+     outside the allowed set, and likewise one whose committer email is.
+  3. The script takes a rev range. CI passes `base..head` on a PR and `before..after` on a
+     push; when `before` is all zeros (a new branch), CI passes the commits not reachable
+     from `origin/main`. The scratch-repository test covers both range forms.
+  4. Run over `main`'s whole history, the script passes. If it does not, the F-59
+     history rewrite has not landed: report that and do not work around it.
+  5. `make check` fails, with a one-line fix hint, when `core.hooksPath` is not
+     `githooks`, and passes with `CI=true`.
+
+  `make check` green.
 
 ## Phase Definition of Done
 
