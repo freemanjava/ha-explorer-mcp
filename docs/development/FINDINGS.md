@@ -1308,3 +1308,17 @@ is a change to D-05-3 and wants its own decision.
 **Impact:** unknown pending verification — `P10-04` assumes `url_path` selects a dashboard.
 **Triage:** `queue-next`
 **Outcome:** `P10-04` must observe a second, distinct dashboard before relying on `url_path`; re-run the probe against every listed `url_path` if needed.
+
+### F-61 · A one-character registry name or process secret masks every standalone occurrence · 2026-12-04
+**Kind:** `defect`
+**What:** `P10-03`: `policy.NewTextClassifier` drops only blank names, and `redact.NewTextScrubber` drops only empty secrets (`internal/policy/text.go`, `internal/redact/text.go`). A device named `1` turns `retry 1 of 3` into `retry [masked:registry_name_…] of 3` under `mask`/`deny`. A one-character broker password `a` turns every `a` into `[redacted]` under every profile, `allow` included.
+**Impact:** no leak: it fails toward hiding more. A log or dashboard text can become unreadable on an installation with a degenerate name or secret. Most likely with short device names (`TV`, `1`). A short secret is unlikely.
+**Triage:** `defer`
+**Outcome:** re-triage when the name set's builder lands (`P10-05`/`P10-08`), which is where a minimum name length belongs. A secret floor is not wanted: an exact-value secret must be stripped whatever its length (rule 4).
+
+### F-62 · `::` forms read as IPv6, so `std::x` and `[::]` get masked · 2026-12-04
+**Kind:** `defect`
+**What:** `P10-03`: the IPv6 shape accepts every form `netip.ParseAddr` does, `::` and `d::` included. Under `mask`/`deny`, `std::vector` becomes `st[masked:ipv6_…]vector` and `listening on [::]:8123` loses its `::`.
+**Impact:** no leak, only over-masking. Such "addresses" name no host. Rare in HA and Zigbee2MQTT logs (Python, Node.js), which seldom print `::`.
+**Triage:** `defer`
+**Outcome:** re-triage on `P10-12`'s observation of real logs. A fix would mask only addresses with at least one non-zero group, plus a boundary rule for a leading word character.

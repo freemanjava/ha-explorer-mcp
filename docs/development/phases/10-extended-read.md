@@ -291,7 +291,7 @@ row and the README list with it, as Phase 09 did.
   be bounded server-side, device topics are never retained) is filed as a finding, and
   the boxes it voids are named for re-planning.
 
-- [ ] **`P10-03` · Free-text scrubber and its classification** 🧠 (D-10-3, D-10-7)
+- [x] **`P10-03` · Free-text scrubber and its classification** 🧠 (D-10-3, D-10-7)
   `internal/policy/text.go` decides each category's handling per profile.
   `internal/redact/text.go` carries it out, reusing `redact`'s per-process stable token.
   Input is byte-capped before scanning. The registry name set is injected, never
@@ -308,6 +308,14 @@ row and the README list with it, as Phase 09 did.
   6. Oversized or malformed Unicode yields no panic and a bounded run time.
 
   `make check` green.
+  **As built (2026-12-04):** `redact` had no per-process token, only `Redactor`'s per-response one.
+  `TextScrubber`'s token is an HMAC of the canonical value under a key drawn at construction:
+  stable for the process, different across processes, and no table grows with the input. One
+  scrubber per process, safe for concurrent use, wired by `cmd/server` in `P10-05`/`P10-08`.
+  Overlaps resolve by `TextCategory.Rank`: secrets are merged and win, then addresses, then
+  entity ids, then names, so an entity id is never split by a name inside it. The input is cut
+  back to a line break or whitespace at `MaxTextBytes` (128 KiB), so no secret's head survives
+  the cut. ANSI is stripped and UTF-8 repaired before matching (`P10-02`).
 
 - [ ] **`P10-04` · Lovelace reader and mapper** (D-10-6) `blocked:P10-02`
   `internal/ha/lovelace/`: a `DashboardReader` interface, mapping to

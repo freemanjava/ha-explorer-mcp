@@ -9,3 +9,8 @@ Document-only review: §4 T11–T16, ADR-014, the §11.2/§15.2 planned deltas, 
 Probes in `cmd/spike` (`SPIKE_EXTENDED=1`), research file and invented fixtures; Lovelace, four log routes and Z2M observed on the Pi.
 **Surprise:** `lovelace/config` with a `url_path` returned the default dashboard's exact bytes (F-60); Core's proxy answers 401 for `/api/hassio/addons` while App logs work with a known slug; Mosquitto credentials are not in any App option, so a probe user was needed.
 **Left open:** retained payload sizes and the non-admin Lovelace answer were not measured.
+
+### 2026-12-04 · P10-03
+`internal/policy/text.go` (categories, D-10-3 decision table, overlap rank, shape and registry-name classifier) and `internal/redact/text.go` (`TextScrubber`: cap, ANSI strip, process-stable HMAC tokens, per-category counts).
+**Surprise:** the box assumed `redact` already had a per-process token. It had only per-response ones, so the HMAC token is new. Whole-text regexp passes cost 78 ms per 128 KiB, and running patterns only on keyword hits and address-character runs brought that to 13 ms. Under `-race` the IPv6 pattern is about 25 times slower, so the time-bound test scales its budget by a race build tag.
+**Left open:** a one-character name or secret masks every standalone occurrence (F-61). `std::x` and `[::]` read as IPv6 and get masked (F-62). Both `defer`.
