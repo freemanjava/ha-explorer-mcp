@@ -517,7 +517,8 @@ Auth: SUPERVISOR_TOKEN (never returned/logged)
 ## 15.2 App permissions baseline
 
 homeassistant_api: true  
-hassio_api: true \# default role (hassio_role unset) — decided 2026-08-25, see below  
+hassio_api: true  
+hassio_role: manager   \# D-10-2, shipped by `P10-06` — App, host and Supervisor logs; see below  
   
 \# Desired security posture:  
 \# no docker_api  
@@ -529,17 +530,19 @@ hassio_api: true \# default role (hassio_role unset) — decided 2026-08-25, see
 \# ports: 8790/tcp: null   — published, closed by default (ADR-013)  
 \# options: http_secret (password)
 
-**Planned, `P10-06` / `P10-10` (ADR-014, not yet in `addon/config.yaml`):**
+**Planned, `P10-10` (ADR-014, not yet in `addon/config.yaml`):**
 
-hassio_role: manager   \# D-10-2 — App, host and Supervisor logs; see below  
 \# options, all optional (D-10-8): mqtt_host, mqtt_port, mqtt_username,  
 \#   mqtt_password (password), mqtt_base_topic (default zigbee2mqtt, no wildcards)
 
 At `manager` the role stops bounding Supervisor writes: Supervisor's role check ignores
 the HTTP method, so this token could install, update and remove Apps, reboot the host and
 restart Core. Read-only towards Supervisor then rests on `internal/ha/gateway.go`'s exact
-GET allow-list alone, asserted path by path (`P10-06`). The paragraphs below describe the
-default role as shipped through v1.1; they stop being the posture when `P10-06` lands.
+GET allow-list alone, asserted path by path (`P10-06`,
+`internal/ha/gateway_logroutes_test.go`). The allow-list adds exactly `/core/logs`,
+`/supervisor/logs`, `/host/logs` and `/addons/{slug}/logs` (slug by grammar) to the six
+routes v1.1 shipped. The paragraph on the default role below is the history of v1.0–v1.1,
+kept for its reasoning; it is no longer the posture.
 
 **The published port (ADR-013).** The App's MCP endpoint is Streamable HTTP on
 container port 8790, mapped to `null` so Supervisor publishes nothing until the
@@ -551,7 +554,7 @@ rather than relying on the port being shut. The transport is fixed to HTTP by
 the image's `run.sh`; stdio remains in the binary for development and
 `cmd/measure`.
 
-The default role is designed around info calls: it grants every Supervisor
+*Through v1.1 (superseded by D-10-2):* the default role is designed around info calls: it grants every Supervisor
 path ending in `/info` (`/supervisor/info`, `/os/info`, `/host/info`,
 `/resolution/info`, `/network/info`, `/hardware/info`, `/jobs/info`), and
 nothing above it — no `*/stats` beyond this App's own, no `/addons`
@@ -567,8 +570,8 @@ actually matters is `internal/ha/gateway.go`'s named deny set, checked ahead
 of the allow-list and enforced at the point a frame becomes sendable (P1-07),
 plus the Supervisor REST route allow-list `internal/ha/gateway.go` holds
 separately for `SupervisorClient`, which permits only the endpoints above and
-denies everything else — including anything the default role's `/.+/info$`
-regex would otherwise admit but this project chooses not to request (P1-08).
+denies everything else — including everything the `manager` role would otherwise
+admit but this project chooses not to request (P1-08, P10-06).
 
 # 16. Caching, Resilience and Performance
 

@@ -121,8 +121,8 @@ func (c *SupervisorClient) ResolutionSummary(ctx context.Context) (model.Resolut
 }
 
 // SelfStats returns this App's own container resource use, mapped to
-// model.AddonStats — never another App's (that needs the manager role,
-// deliberately not requested).
+// model.AddonStats — never another App's: manager would grant
+// /addons/<slug>/stats, but the gateway does not allow-list it (P10-06).
 func (c *SupervisorClient) SelfStats(ctx context.Context) (model.AddonStats, error) {
 	raw, err := c.get(ctx, SupervisorRouteAddonSelfStats)
 	if err != nil {

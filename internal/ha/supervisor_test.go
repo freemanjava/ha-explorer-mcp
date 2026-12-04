@@ -30,15 +30,16 @@ func TestSupervisorRoutes_AreGetShapedExactMatch(t *testing.T) {
 	}
 }
 
-// TestSupervisorRoute_OutsideAllowList_Denied covers exactly the DoD's named
-// examples: /core/stats, /addons and anything under /host/ beyond /host/info.
+// TestSupervisorRoute_OutsideAllowList_Denied covers the phase 01 DoD's named
+// examples: /core/stats, /addons and anything under /host/ beyond /host/info
+// and /host/logs (the one log route P10-06 adds; its variants stay refused,
+// see gateway_logroutes_test.go).
 func TestSupervisorRoute_OutsideAllowList_Denied(t *testing.T) {
 	outside := []string{
 		"/core/stats",
 		"/core/info",
 		"/addons",
 		"/addons/self/stats/extra",
-		"/host/logs",
 		"/host/logs/follow",
 		"/supervisor/stats",
 		"/supervisor/restart",

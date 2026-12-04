@@ -24,3 +24,8 @@ Probes in `cmd/spike` (`SPIKE_EXTENDED=1`), research file and invented fixtures;
 `internal/mcp/dashboard_tools.go`, catalog row, `Options.Dashboards`, wired in `cmd/server` through `lovelace.NewReader(manager)`; catalog 23 → 24 with README, §9 and CLAUDE.md rule 6.
 **Surprise:** `DashboardCard` nests itself, so the SDK cannot infer an output schema (same as `LogicNode`); output type is `any`.
 **Left open:** the non-admin answer is still unobserved (mapped to `unsupported` via `ErrUnsupported`); template text uses `Redactor.Text`, the `TextScrubber` is wired at `P10-08`. F-61 re-triage at `P10-08` unchanged.
+
+### 2026-12-04 · P10-06
+`hassio_role: manager` in `addon/config.yaml` (manifest test pins it to exactly `manager`). Gateway allows GET on `/core/logs`, `/supervisor/logs`, `/host/logs` and `/addons/{slug}/logs` (slug grammar regexp), and `gateway_logroutes_test.go` walks the whole refused table. A deliberate loosening of the slug check or of the prefix check fails 4–6 subtests.
+**Surprise:** the caller guard (`TestGateway_AllowList_EveryEntryHasACaller`) cannot pass in a gateway-only box. The three log constants sit in `awaitingCaller`, an exemption that fails once a caller exists, so `P10-07` has to delete it. The parameterized App-log shape is not a map key, so that guard never sees it.
+**Left open:** not observed on the Pi. The App token's answer at `manager` is still only inferred from P10-02's admin-token run through Core's proxy; `P10-12` observes it.

@@ -367,7 +367,7 @@ row and the README list with it, as Phase 09 did.
   not the `TextScrubber`: wiring that and the registry name set is left to `P10-08`, the first tool
   whose free text needs it. The byte cap drops whole views from the end, then templates.
 
-- [ ] **`P10-06` · `hassio_role: manager` and the four log routes** 🧠 (D-10-2, D-10-8) `blocked:P10-01`
+- [x] **`P10-06` · `hassio_role: manager` and the four log routes** 🧠 (D-10-2, D-10-8) `blocked:P10-01`
   In `addon/config.yaml`: `hassio_role: manager`, with the security comment rewritten to
   say the role no longer bounds Supervisor writes. The gateway's Supervisor REST
   allow-list gains GET on `/core/logs`, `/supervisor/logs`, `/host/logs` and
