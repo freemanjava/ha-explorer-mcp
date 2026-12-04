@@ -628,6 +628,136 @@ row and the README list with it, as Phase 09 did.
 
   `make check` green.
 
+<!-- 2026-12-04 `plan` for F-66, F-68, F-69. Each finding rests on a fact nobody has
+     observed, so each chain opens with a verify box; the boxes after it follow that note. -->
+
+- [ ] **`P10-16` · Verify Zigbee2MQTT's friendly-name rules and the topics under its base** — F-69
+  Evidence only, no code. This is the fact `P10-17` decides on. Read it from Zigbee2MQTT's source,
+  pinned to the version the Pi runs (`list_apps` gives the version, not the name). Answer each
+  question with a source link, or mark it unanswered:
+  1. What does Zigbee2MQTT's friendly-name validation refuse? (`/` at the start or end, `//`,
+     `+`, `#`, NUL, a trailing `/<digits>`, reserved words.)
+  2. For a name with `/`, are state and availability published at `<base>/<name>` and
+     `<base>/<name>/availability`, with each `/` making a topic level?
+  3. Which `<base>/…` topics does Zigbee2MQTT publish itself (`bridge/*`, `<name>/set`,
+     `<name>/get`, groups)? Does it refuse a device name that equals one of them, or would
+     collide with one?
+  4. Does any retained topic under the base carry a credential, such as `bridge/info`'s
+     `network_key` or the MQTT password, in the pinned version?
+
+  **DoD:** `docs/research/2026-12-xx-z2m-friendly-names.md` exists. Every claim names its
+  source (file and commit) and says whether it was read in source or seen on the Pi. No real
+  device name is in it. A question the source does not answer is marked unanswered, not
+  inferred.
+
+- [ ] **`P10-17` · Security review: device names with `/` (D-10-12)** 🧠 `blocked:P10-16` — F-69
+  This is the new review the allow/deny table asks for: `P10-01` set the device-name grammar
+  to refuse `/`. Decide on the `P10-16` note. Record D-10-12 in **Decisions** with its
+  rationale and the alternative it rejects. The candidates are:
+  - **(a) Widen.** Accept a name only if it exactly equals a name in `bridge/devices` (as
+    now), every level is non-empty, no level holds `+`, `#` or NUL, and the topics built from
+    it cannot land on a topic Zigbee2MQTT publishes itself (point 3 of the note).
+  - **(b) Keep the refusal**, and make the `unsupported` reason say why and what the owner
+    can do (rename the device in Zigbee2MQTT).
+
+  If the decision is (a), amend the **MQTT device name** grammar in *Allow/deny lists* and
+  the architecture doc's §4 MQTT row (ADR-014). If it is (b), say there that the grammar
+  stands. Either way, rewrite `P10-18`'s DoD to match before closing.
+  **DoD:** D-10-12 is recorded with what it rejects. The grammar is amended or explicitly
+  confirmed. `P10-18`'s DoD matches the decision. No code.
+
+- [ ] **`P10-18` · `get_mqtt_messages` applies D-10-12** `blocked:P10-17` — F-69
+  The grammar lives in `internal/mqtt/topic.go` (`deviceSubscriptions`). That is the package
+  that builds and emits the topic, so the lock stays with the encoder (P10-01's MQTT table).
+  Under (a), the early `/` check in `internal/mcp/mqtt_tools.go` (`getMQTTMessages`) goes, and
+  so does its comment in `validateMQTTInput`. The tool description and the architecture doc
+  §9 row follow. Draft DoD for (a); `P10-17` rewrites it if it decides (b):
+  1. A fake broker lists `a/b`. A read for `a/b` sends exactly two filters, `<base>/a/b`
+     and `<base>/a/b/availability`, and returns their messages.
+  2. `a//b`, `/a`, `a/` and each collision class the note names → `unsupported` with a
+     reason. No device subscription is sent.
+  3. A `/` name that is not in `bridge/devices` → `ErrNotFound`. Only the `bridge/devices`
+     filter was sent.
+  4. `P10-09` #2 (the exact filter set) still passes, amended only for the levels D-10-12
+     allows.
+
+  `make check` green.
+
+- [ ] **`P10-19` · Verify the `custom:button-card` shapes behind `entities: null`** — F-68
+  Evidence only, no code. It needs the owner at the Pi; do it in the same sitting as
+  `P10-21`. Take the shape from two places. First, button-card's own docs, pinned to the
+  installed version: which keys can name an entity (`entity`, `template` resolving through
+  the dashboard's `button_card_templates`, `[[[ … ]]]` JavaScript templates, `variables`,
+  `custom_fields` with nested cards, `triggers_update`). Second, the default dashboard's raw
+  configuration editor, opened by the owner. Count the button-cards that map to
+  `entities: null` by class: no entity at all · `entity` as a JavaScript template · entity
+  inherited from a `template` · entity inside `variables` or `custom_fields` · other.
+  **DoD:** `docs/research/2026-12-xx-button-card-shapes.md` gives the classes with counts
+  and one synthetic example of each. No real id or name is in it. Each class is marked
+  observed, or documented only.
+
+- [ ] **`P10-20` · Lovelace mapper: resolvable button-card entities, and "could not map" told apart from "none"** `blocked:P10-19` — F-68
+  The change goes in `internal/ha/lovelace/map.go` (`walker.card`, `walker.entity`). That is
+  where card keys are interpreted (D-10-6), and the change is additive only. The model gains
+  one field in `internal/model/dashboard.go`: a per-card marker that an entity key was
+  present but could not be resolved. The `get_dashboard` output schema and its schema test
+  follow. Draft DoD. If `P10-19`'s note shows a class this does not cover, stop and route to
+  `plan`; do not widen here.
+  1. A card whose `template` names a `button_card_templates` entry with a literal `entity`
+     maps to that entity. This holds only for templates the dashboard defines, nested to a
+     bounded depth (a named constant), and a template cycle ends in `partial`, not a hang.
+  2. A card whose entity key is a JavaScript template or not a string carries the
+     unresolved marker, and the dashboard's `partial_reason` counts it. The template text is
+     never returned under any profile: it is not Jinja, and D-09-6 is not widened here.
+  3. A card with no entity key carries `entities: []`, never `null`, and no marker.
+  4. All fixtures are synthetic and named for the classes in the note.
+
+  `make check` green.
+
+- [ ] **`P10-21` · Verify how the Mosquitto App applies a custom ACL** — F-66
+  Evidence only, no tree change beyond the note. The owner asked for this as its own task
+  (F-66). Part one, from the Mosquitto App's docs and source, pinned to the Pi's version:
+  - how `customize` and `acl_file` are included;
+  - whether an ACL file denies clients it does not list;
+  - how the App's own users (`homeassistant`, `addons`) and its `logins` are treated (a
+    superuser bypass, or ACL-bound).
+
+  Part two, on the Pi, by the owner, with a backup of the Mosquitto App's options taken first:
+  - apply an ACL for the inspector login alone;
+  - Home Assistant's MQTT integration and Zigbee2MQTT stay connected, and a device toggled
+    by hand reaches HA;
+  - `get_mqtt_messages` still reads;
+  - a publish made with the inspector login never reaches a second client subscribed to that
+    topic (MQTT 3.1.1 drops an unauthorised publish silently, so absence is the observation).
+
+  Write the rollback down before the change is applied.
+  **DoD:** `docs/research/2026-12-xx-mosquitto-acl.md` exists. Each claim is marked source or
+  observed. The rollback steps are in it, and so is the exact ACL text applied. No credential
+  is in it.
+
+- [ ] **`P10-22` · `INSTALL.md` §5: the ACL steps as observed** `blocked:P10-21` — F-66
+  `docs/INSTALL.md` §5 step 1 gets the steps the note proves, in its order, with any line
+  the App's own users need, plus a rollback sentence. The **broker ACL** row of the MQTT
+  table in *Allow/deny lists* stays `topic read <base>/#`, or is corrected to what the note
+  shows; a change in meaning is a finding, not an edit.
+  **DoD:** §5 matches the note line for line, and quotes the ACL text exactly as applied on
+  the Pi. Nothing in §5 claims what the note marks documented-only without saying so.
+  `make check` green.
+
+- [ ] **`P10-23` · Observe on the Pi and set the version** `live-verify` `blocked:P10-18,P10-20,P10-22`
+  Deploy the build. Record:
+  - what `get_mqtt_messages` answers for the device whose name has `/`, as D-10-12 says it
+    should;
+  - for `get_dashboard` on the default dashboard, the count of button-cards with entities,
+    with the unresolved marker, and with none, against `P10-19`'s counts;
+  - that the ACL from `P10-22` is in place and reads still work.
+
+  Set `addon/config.yaml` to `1.3.0`, because `P10-20` adds a response field, which is a
+  minor change. If `P10-20` closed without one, set `1.2.1`. The README drift test follows.
+  **DoD:** the findings are appended to `docs/research/2026-12-04-extended-read-on-pi.md`,
+  ids withheld. The observed answers match D-10-12 and `P10-20`'s DoD. Version set.
+  `make check` green.
+
 ## Phase Definition of Done
 
 - Each source above is readable through a typed, bounded, audited tool; none takes a

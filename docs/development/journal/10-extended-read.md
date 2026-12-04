@@ -73,3 +73,16 @@ Probes in `cmd/spike` (`SPIKE_EXTENDED=1`), research file and invented fixtures;
 Measured every new tool under `mask`, `allow` and `deny` on the Pi; F-67 reproduced and fixed with a `live_read` class (30 s window, 40 s deadline, D-10-11); note written; version `1.2.0`; F-68…F-72 filed.
 **Surprise:** the audit line is INFO, so `log_level: debug` was never needed; a rejected `busy` call leaves no audit line; the scrubber masks the protocol key `linkquality`.
 **Left open:** no CPU/memory measured; the `allow`-only template path was not exercised (no template text on this dashboard); F-66, F-68, F-69 wait for `plan`.
+
+### 2026-12-04 · ordering rationales moved from `NEXT.md` (`plan` for F-66/F-68/F-69)
+
+**Earlier rationale (2026-12-04, `plan` for F-59/F-61/F-63/F-64).** `P10-13` first: `get_logs` ships a description
+claiming name masking that does not happen, and `P10-11` then reuses the builder instead of retrofitting it. `P10-14`
+next: cheap, and it guards every commit after it. Then `P10-11`; `P10-12` stays last and observes all three tools with
+names masked. `defer`s re-triaged: F-61 → `queue-next` (into `P10-13`); the other eight unchanged, since no trigger fired.
+
+**Earlier rationale (2026-12-03, `plan` for F-58).** `P10-01` first: the security review is half of the phase gate and
+fixes the exact allow/deny lists the code boxes implement. `P10-02` before any reader: every mapper rests on shapes nobody
+has observed. `P10-03` is shared by all three tools and needs no facts. Then dashboards end to end (no new permission),
+logs (the `manager` role), MQTT last (new credential and new protocol code). `P10-12` last: one Pi deploy observes all
+three. `defer`s re-triaged, unchanged: no trigger fired (F-43 is re-triaged inside `P10-01`).
