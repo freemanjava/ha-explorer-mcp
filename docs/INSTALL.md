@@ -40,7 +40,7 @@ The App serves MCP over HTTP at `POST /mcp` on container port `8790`
 
 1. Generate one: `openssl rand -hex 16` (32 characters is the minimum).
 2. **Settings → Apps → HA Inspector MCP → Configuration**: paste it into
-   `http_secret` and save. Optional: `privacy_profile`, `log_level`.
+   `http_secret` and save. Optional: `privacy_profile`, `log_level` (the `mqtt_*` options are step 5).
 3. **Network** tab: type a host port (for example `8790`) for `8790/tcp`. Left
    empty, nothing is published to your LAN.
 4. Start the App. It should stay **Started**.
@@ -67,6 +67,34 @@ claude mcp add --transport http ha-inspector http://<ha-host>:8790/mcp \
 A stdio-only client needs a local bridge such as `mcp-proxy` pointed at the same
 URL and header. Its exact flags are confirmed during the `P8-09` run on the Pi
 and will be written here then.
+
+## 5. Optional: read Zigbee2MQTT through the broker
+
+`get_mqtt_messages` reads Zigbee2MQTT's device list and recent messages. It
+needs its own broker login, because the one Home Assistant uses can publish
+(D-10-8). The App never fetches that login from Supervisor.
+
+1. In the Mosquitto broker App's configuration, add a user for this App and an
+   ACL that lets it read the Zigbee2MQTT base topic and nothing else:
+
+   ```text
+   user ha_inspector
+   topic read zigbee2mqtt/#
+   ```
+
+   With Mosquitto's Home Assistant App this is a login plus a `acl_file`
+   entry; a user with no `write` or `readwrite` line cannot publish.
+2. **Configuration** of this App: set `mqtt_host` (for the Mosquitto App,
+   `core-mosquitto`), `mqtt_username` and `mqtt_password`. Optional:
+   `mqtt_port` (default `1883`) and `mqtt_base_topic` (default `zigbee2mqtt`,
+   no `+` or `#`; it must match the ACL's base).
+3. Restart the App. The log says `mqtt configured` with the broker address, or
+   `mqtt disabled` with the reason. A wildcard in `mqtt_base_topic` stops the
+   App from starting.
+
+Leave `mqtt_host` empty and MQTT stays off; the tool then answers
+`unsupported` rather than an empty list. The password is held in memory only
+and never appears in a response or log line.
 
 ## Troubleshooting
 
