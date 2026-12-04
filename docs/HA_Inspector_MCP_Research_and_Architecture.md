@@ -294,9 +294,10 @@ Public tools should express the engineer’s task, not mirror upstream endpoints
 | 18     | get_automation_traces      | Execution evidence; compatibility-sensitive adapter.                               |
 | 19     | list_repairs               | Native Home Assistant Repairs/issues.                                              |
 | 20     | list_apps                  | Supervisor App inventory/state when permitted.                                     |
-| 21     | analyze_entity_health      | Composite deterministic entity health analysis.                                    |
-| 22     | analyze_integration_health | Composite integration health/outage-correlation analysis.                          |
-| 23     | analyze_automation_health  | Composite automation analysis: run outcomes × dependency windows (D-05-6).         |
+| 21     | get_dashboard              | One Lovelace dashboard as structure plus frontend resources; free text withheld (D-10-4, D-10-6). |
+| 22     | analyze_entity_health      | Composite deterministic entity health analysis.                                    |
+| 23     | analyze_integration_health | Composite integration health/outage-correlation analysis.                          |
+| 24     | analyze_automation_health  | Composite automation analysis: run outcomes × dependency windows (D-05-6).         |
 
 ## 9.1 Tool design rules
 

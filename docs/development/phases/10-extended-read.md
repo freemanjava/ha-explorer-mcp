@@ -344,7 +344,7 @@ row and the README list with it, as Phase 09 did.
   ungrammatical is `ErrNotFound`; YAML mode and HA's `config_not_found` are `ErrUnsupported`.
   `Resources` also returns `partial`, so a dropped entry is not read as absent.
 
-- [ ] **`P10-05` · Tool `get_dashboard`** (D-10-4, D-10-6, D-10-3) `blocked:P10-03,P10-04`
+- [x] **`P10-05` · Tool `get_dashboard`** (D-10-4, D-10-6, D-10-3) `blocked:P10-03,P10-04`
   `internal/mcp/dashboard_tools.go`, plus a catalog row. The response carries provenance
   and `partial`/`truncated`/`unsupported`. The catalog count goes to 24, with the §9 row
   and the README moving too. CLAUDE.md rule 6's exception names this tool's
@@ -360,6 +360,12 @@ row and the README list with it, as Phase 09 did.
   6. The token never appears in the response.
 
   `make check` green.
+  **As built (2026-12-04):** `internal/mcp/dashboard_tools.go`; catalog row after `list_apps`; the
+  catalog is 24. Output type is `any` (`DashboardCard` nests itself, as `LogicNode` does). Resources
+  ride in the same response (`Resources`, `ResourcesPartial`, `ResourcesUnavailable`: a failed read is
+  not an empty list). Template text goes through `redact.Redactor.Text` like `get_automation_logic`,
+  not the `TextScrubber`: wiring that and the registry name set is left to `P10-08`, the first tool
+  whose free text needs it. The byte cap drops whole views from the end, then templates.
 
 - [ ] **`P10-06` · `hassio_role: manager` and the four log routes** 🧠 (D-10-2, D-10-8) `blocked:P10-01`
   In `addon/config.yaml`: `hassio_role: manager`, with the security comment rewritten to

@@ -67,6 +67,10 @@ Automations
 - `get_automation_trace` — what each step of one run did, from a run id `get_automation_traces` reports: which condition returned false, as typed values; error text withheld.
 - `get_automation_traces` — execution evidence, or the reason traces are unavailable.
 
+Dashboards
+
+- `get_dashboard` — one Lovelace dashboard as structure: views, cards, the entities they name and the registered frontend resources; titles and markdown withheld and counted, template text, where the privacy profile allows it, marked untrusted.
+
 Analysis — facts, inferences and recommendations kept in separate fields
 
 - `analyze_entity_health` — deterministic health analysis of one entity.

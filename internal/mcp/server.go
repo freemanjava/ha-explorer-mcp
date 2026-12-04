@@ -88,6 +88,10 @@ type Options struct {
 	// steps, for get_automation_trace (P9-04). Nil leaves that row "not
 	// implemented in this build".
 	AutomationTrace automationTraceReader
+	// Dashboards reads Lovelace dashboard structure and frontend resources
+	// for get_dashboard (P10-05). Nil leaves that row "not implemented in
+	// this build".
+	Dashboards dashboardReader
 	// Logbook reads logbook/get_events for get_automation_traces' non-admin
 	// fallback evidence (F-11). Nil means that response's fallback fields
 	// stay empty rather than being fetched — a degradation of the fallback
