@@ -23,7 +23,7 @@ type DashboardSummary struct {
 // "empty" (rule 7). Truncated means a node, depth or template cap was hit.
 // Provenance.Partial means part of the payload had the wrong shape.
 //
-// Source through TemplatesWithheld are the tool's envelope, set by
+// Source through TemplatesWithheld (and the Resources fields) are the tool's envelope, set by
 // get_dashboard and never by the mapper, as on AutomationLogic.
 type Dashboard struct {
 	Source     string
@@ -47,6 +47,14 @@ type Dashboard struct {
 
 	IdsWithheld       int
 	TemplatesWithheld int
+
+	// Resources are the registered frontend resources, URLs cleaned.
+	// ResourcesPartial means an entry was dropped as malformed;
+	// ResourcesUnavailable means the list could not be read at all, so an empty
+	// Resources is then "could not check", never "none" (rule 7).
+	Resources            []DashboardResource
+	ResourcesPartial     bool
+	ResourcesUnavailable bool
 
 	Provenance
 }

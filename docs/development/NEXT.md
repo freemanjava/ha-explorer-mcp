@@ -3,7 +3,7 @@
 <!-- BOUNDED FILE — rewritten in place, never appended to. Keep under ~100 lines.
      Anything that grows goes to journal/. This file is read by every session. -->
 
-**▶ Active:** `P10-05` · Tool `get_dashboard` — `phases/10-extended-read.md` · default model.
+**▶ Active:** `P10-06` · `hassio_role: manager` and the four log routes 🧠 — `phases/10-extended-read.md` · stronger model.
 v1.0 is cut in the tree; the owner tags `v1.0.0` and pushes. v1.1 is set to `1.1.0` in the tree: the owner merges, tags `v1.1.0` and pushes, which rebuilds the final image.
 
 > Advancing this pointer is part of finishing a task, together with ticking the
@@ -20,14 +20,13 @@ cycle. Remove a row when its task closes.
 
 | # | id | task | phase | model | flags |
 |--:|----|------|-------|-------|-------|
-| 1 | `P10-05` | Tool `get_dashboard` | 10 | default | |
-| 2 | `P10-06` | `hassio_role: manager` and the four log routes | 10 | stronger | 🧠 |
-| 3 | `P10-07` | Bounded Supervisor log reader | 10 | default | `blocked:P10-06` |
-| 4 | `P10-08` | Tool `get_logs` | 10 | default | `blocked:P10-07` |
-| 5 | `P10-09` | Read-only MQTT subscriber | 10 | stronger | 🧠 |
-| 6 | `P10-10` | Broker options and install docs | 10 | default | `blocked:P10-09` |
-| 7 | `P10-11` | Tool `get_mqtt_messages` | 10 | default | `blocked:P10-10` |
-| 8 | `P10-12` | Observe on the Pi, measure, ship v1.2 | 10 | default | `live-verify` `blocked:P10-05,P10-08,P10-11` |
+| 1 | `P10-06` | `hassio_role: manager` and the four log routes | 10 | stronger | 🧠 |
+| 2 | `P10-07` | Bounded Supervisor log reader | 10 | default | `blocked:P10-06` |
+| 3 | `P10-08` | Tool `get_logs` | 10 | default | `blocked:P10-07` |
+| 4 | `P10-09` | Read-only MQTT subscriber | 10 | stronger | 🧠 |
+| 5 | `P10-10` | Broker options and install docs | 10 | default | `blocked:P10-09` |
+| 6 | `P10-11` | Tool `get_mqtt_messages` | 10 | default | `blocked:P10-10` |
+| 7 | `P10-12` | Observe on the Pi, measure, ship v1.2 | 10 | default | `live-verify` `blocked:P10-05,P10-08,P10-11` |
 
 **Ordering rationale (2026-12-03, `plan` for F-58).** `P10-01` first: the security review is half of the phase gate and
 fixes the exact allow/deny lists the code boxes implement. `P10-02` before any reader: every mapper rests on shapes nobody
@@ -85,7 +84,7 @@ done
 | 07 | Controlled Change (Admin) — gated | 0 / 1 |
 | 08 | v1.0 Release | 39 / 39 |
 | 09 | Automation Logic & Trace Steps | 15 / 15 |
-| 10 | Extended Read (Dashboards, Logs, MQTT) — gate opened | 12 / 20 |
+| 10 | Extended Read (Dashboards, Logs, MQTT) — gate opened | 13 / 20 |
 
 Counts include each phase's decision entries, which are boxes too. Phase 08's
 ticks are D-08-1…D-08-20, P8-01, P8-02, P8-03, P8-04, P8-05, P8-07, P8-08, P8-09, P8-10, P8-11, P8-12, P8-13, P8-14, P8-15, P8-16, P8-17, P8-18, P8-06 and P8-19.
@@ -97,7 +96,7 @@ explicit owner decision plus a fresh security review, and need v1 usage data. Ph
 Phase 10 (extended read, F-58) widens the read surface: the owner answered D-10-1…D-10-3 on 2026-12-03; the
 security review half of its gate closed with `P10-01` (ADR-014, §4 T11–T16); code lands only within its allow/deny table.
 
-Last refreshed: 2026-12-04 (`P10-04`)
+Last refreshed: 2026-12-04 (`P10-05`)
 
 ## Open findings
 
@@ -123,8 +122,8 @@ usage data), **F-43** (TLS; re-triage with remote access), **F-44** (configurabl
 
 Last 5 closed tasks, one line each. Older entries live in `journal/`.
 
+- 2026-12-04 · `P10-05` — `get_dashboard` (24th tool): mapped structure plus resources, templates only under `allow`, PRIVATE ids masked under `deny`, view-wise byte cap; README, §9, rule 6 moved with it.
 - 2026-12-04 · `P10-04` — Lovelace reader and mapper in `internal/ha/lovelace`: structure kept, free text counted, templates only in `Templates`; F-60 verified (`url_path` selects).
 - 2026-12-04 · `P10-03` — free-text scrubber: D-10-3 table in `policy`, `TextScrubber` in `redact` with process-stable HMAC tokens (the per-process token the box assumed did not exist); 13 ms per 128 KiB.
 - 2026-12-03 · `P10-02` — Pi observed: Lovelace 141 KB default config; log routes bound by `Range: entries=` (default last 100 lines); Z2M retains 8 `bridge/*` topics, no device topics. Fixtures added; F-60 filed.
 - 2026-12-03 · `P10-01` — security review: §4 T11–T16, ADR-014, exact allow/deny table; GET-only is not enough at `manager` (backup download, other Apps' info); F-43 stays `defer`.
-- 2026-10-06 · `P9-07` — `variables`, `trigger_variables` and blueprint inputs mapped as `AutomationLogic.Variables`; blueprint path always withheld. Closes F-55.

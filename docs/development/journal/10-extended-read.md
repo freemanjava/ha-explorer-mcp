@@ -19,3 +19,8 @@ Probes in `cmd/spike` (`SPIKE_EXTENDED=1`), research file and invented fixtures;
 `internal/ha/lovelace` (`MapConfig`, `MapResources`, `Reader`), `model/dashboard.go`, three allow-listed reads plus `LovelaceConfigCommand`. Spike now tries every `url_path`.
 **Surprise:** F-60 was the probe's blind spot, not a bug: only the first `url_path` was tried, and it equals the default. Of three, one is 20 KB with `sections` views and no top-level cards, one is 27 bytes (`strategy` only).
 **Left open:** the non-admin answer for the Lovelace commands is still unobserved; `get_dashboard` (`P10-05`) maps it to `unsupported` by `ErrUnsupported`.
+
+### 2026-12-04 · P10-05
+`internal/mcp/dashboard_tools.go`, catalog row, `Options.Dashboards`, wired in `cmd/server` through `lovelace.NewReader(manager)`; catalog 23 → 24 with README, §9 and CLAUDE.md rule 6.
+**Surprise:** `DashboardCard` nests itself, so the SDK cannot infer an output schema (same as `LogicNode`); output type is `any`.
+**Left open:** the non-admin answer is still unobserved (mapped to `unsupported` via `ErrUnsupported`); template text uses `Redactor.Text`, the `TextScrubber` is wired at `P10-08`. F-61 re-triage at `P10-08` unchanged.
