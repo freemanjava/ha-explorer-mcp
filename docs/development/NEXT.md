@@ -3,7 +3,7 @@
 <!-- BOUNDED FILE — rewritten in place, never appended to. Keep under ~100 lines.
      Anything that grows goes to journal/. This file is read by every session. -->
 
-**▶ Active:** `P10-21` · Verify how the Mosquitto App applies a custom ACL — phase file `docs/development/phases/10-extended-read.md` · default model (Sonnet 5.5) · F-66 · needs the owner at the Pi.
+**▶ Active:** `P10-20` · Lovelace mapper — **re-plan first** (F-74, F-75) — phase file `docs/development/phases/10-extended-read.md` · stronger model (Opus 5.5) · `needs-plan`.
 **Models:** default **Sonnet 5.5** (`claude-sonnet-5-5`) · stronger **Opus 5.5** (`claude-opus-5-5`), for 🧠 boxes and `plan` sessions. Owner, 2026-12-04 (F-64).
 v1.0 is cut in the tree; the owner tags `v1.0.0` and pushes. v1.1 is set to `1.1.0` in the tree: the owner merges, tags `v1.1.0` and pushes, which rebuilds the final image. v1.2 is set to `1.2.0` in the tree (`P10-12`): the owner reviews, merges, tags `v1.2.0` and pushes.
 
@@ -21,10 +21,9 @@ cycle. Remove a row when its task closes.
 
 | # | id | task | phase | model | flags |
 |--:|----|------|-------|-------|-------|
-| 1 | `P10-21` | Verify how the Mosquitto App applies a custom ACL (F-66) — owner at the Pi | 10 | Sonnet 5.5 | — |
-| 2 | `P10-20` | Lovelace mapper — **re-plan first** (F-74, F-75): the observed classes are not the drafted one | 10 | Opus 5.5 | `needs-plan` |
-| 3 | `P10-22` | `INSTALL.md` §5: the ACL steps as observed | 10 | Sonnet 5.5 | `blocked:P10-21` |
-| 4 | `P10-23` | Observe on the Pi and set the version | 10 | Sonnet 5.5 | `live-verify` `blocked:P10-20,P10-22` |
+| 1 | `P10-20` | Lovelace mapper — **re-plan first** (F-74, F-75): the observed classes are not the drafted one | 10 | Opus 5.5 | `needs-plan` |
+| 2 | `P10-22` | `INSTALL.md` §5: no ACL, and why (D-10-13, F-66) | 10 | Sonnet 5.5 | — |
+| 3 | `P10-23` | Observe on the Pi and set the version | 10 | Sonnet 5.5 | `live-verify` `blocked:P10-20,P10-22` |
 
 **Ordering rationale (2026-12-04, `plan` for F-66/F-68/F-69).** Each finding rests on a fact nobody has observed, so
 each chain opens with a verify box. F-69's chain goes first: it needs no owner time, and its review (`P10-17`) is the
@@ -55,7 +54,7 @@ full twenty before release (phase 03). *HA versions:* current release only
 (phase 00). `P4-05`: a PRIVATE entity is excluded outright from both `find_*`
 tools under the deny profile, never masked.
 
-**Open decision:** none. D-10-12 (2026-12-04 `P10-17`): a device name with `/` is read, unless a level is empty or reserved (`bridge` first, `set`/`get` later, `availability` last) or another listed device is named after a leading part of it; group collisions accepted as F-73 — owner may overturn at review. D-10-11 (owner, 2026-12-04 `P10-12`): a live MQTT window may last 30 s in its own `live_read` class with a 40 s deadline. D-10-9, D-10-10 (2026-12-04 `plan`): the name set is built per request from the cached readers, has a floor in the classifier and fails closed under `mask`/`deny`; commit identity must be noreply, checked in the hook, in CI and by `make check` — owner may overturn at review. D-10-1…D-10-3 (owner, 2026-12-03 `plan` for F-58): the Observer reads all four sources itself;
+**Open decision:** none. D-10-13 (owner, 2026-12-04 `P10-21`): read-only rests on the encoder alone, the Mosquitto App's ACL being inert; `INSTALL.md` §5 says so. D-10-12 (2026-12-04 `P10-17`): a device name with `/` is read, unless a level is empty or reserved (`bridge` first, `set`/`get` later, `availability` last) or another listed device is named after a leading part of it; group collisions accepted as F-73 — owner may overturn at review. D-10-11 (owner, 2026-12-04 `P10-12`): a live MQTT window may last 30 s in its own `live_read` class with a 40 s deadline. D-10-9, D-10-10 (2026-12-04 `plan`): the name set is built per request from the cached readers, has a floor in the classifier and fails closed under `mask`/`deny`; commit identity must be noreply, checked in the hook, in CI and by `make check` — owner may overturn at review. D-10-1…D-10-3 (owner, 2026-12-03 `plan` for F-58): the Observer reads all four sources itself;
 `hassio_role: manager`; redaction is profile-only as D-09, no per-request opt-in. D-10-4…D-10-8 (2026-12-03 `plan`): three
 tools, hand-rolled MQTT subscriber with no PUBLISH encoder, dashboards mapped not verbatim, registry-known names, broker
 credential from App options only — owner may overturn at review. D-09-6, D-09-7 (owner, 2026-10-05 `plan`): templates ship only under `allow` (F-56); v1.1 maps `variables`, `trigger_variables` and blueprint inputs, not the blueprint body (F-55). D-09-1…D-09-5 (owner, 2026-10-04 `plan` for F-53): logic + trace steps; grammar values plus raw template text marked untrusted (a knowing widening of rule 6/T2); two new tools; under `deny` PRIVATE ids masked and templates withheld. D-08-20 (owner, 2026-10-04 `plan`): root README is a short landing page; licensing deferred (F-52). D-08-19 (2026-10-04 `plan`): a tool's `IsError` result is classified and redacted from `GetError()` like a returned error — owner may overturn at review. D-08-16…D-08-18 (2026-10-04 `plan`): requests counted at the wire seams through a context meter, `result_bytes` measured from the result, traces keyed by config id — owner may overturn at review. D-08-13…D-08-15 (2026-10-04 `plan`): Supervisor envelope unwrapped in `get`, mappers require their key, uncalled Supervisor routes dropped — owner may overturn at review. D-08-12 (owner, 2026-10-03): App options = privacy profile + log level; budget
@@ -87,7 +86,7 @@ done
 | 07 | Controlled Change (Admin) — gated | 0 / 1 |
 | 08 | v1.0 Release | 39 / 39 |
 | 09 | Automation Logic & Trace Steps | 15 / 15 |
-| 10 | Extended Read (Dashboards, Logs, MQTT) — gate opened | 31 / 35 |
+| 10 | Extended Read (Dashboards, Logs, MQTT) — gate opened | 33 / 36 |
 
 Counts include each phase's decision entries, which are boxes too. Phase 08's
 ticks are D-08-1…D-08-20, P8-01, P8-02, P8-03, P8-04, P8-05, P8-07, P8-08, P8-09, P8-10, P8-11, P8-12, P8-13, P8-14, P8-15, P8-16, P8-17, P8-18, P8-06 and P8-19.
@@ -99,7 +98,7 @@ explicit owner decision plus a fresh security review, and need v1 usage data. Ph
 Phase 10 (extended read, F-58) widens the read surface: the owner answered D-10-1…D-10-3 on 2026-12-03; the
 security review half of its gate closed with `P10-01` (ADR-014, §4 T11–T16); code lands only within its allow/deny table.
 
-Last refreshed: 2026-12-04 (`P10-19`)
+Last refreshed: 2026-12-04 (`P10-21`)
 
 ## Open findings
 
@@ -125,8 +124,8 @@ usage data), **F-43** (TLS; re-triage with remote access), **F-44** (configurabl
 
 Last 5 closed tasks, one line each. Older entries live in `journal/`.
 
+- 2026-12-04 · `P10-21` — source + Pi: the Mosquitto App's nginx answers `/superuser` and `/acl` 200, so a custom `acl_file` is never reached; `ha_inspector` read and wrote outside its ACL; note `docs/research/2026-12-04-mosquitto-acl.md`; F-66's layer does not exist; owner chose D-10-13 (accept), `P10-22` rewritten.
 - 2026-12-04 · `P10-19` — read the owner's YAML-mode dashboard by masked `grep`: 38 button-cards, 32 plain, 6 with no `entity` (3 name ids in `triggers_update`, 1 in JS, 2 none), 0 template-inherited; note `docs/research/2026-12-04-button-card-shapes.md`; F-74, F-75 filed.
 - 2026-12-04 · `P10-18` — `get_mqtt_messages` applies D-10-12: `mqtt.ValidateDeviceName` (one copy, two callers), overlap check in `deviceListed`, per-rule reasons without the name.
 - 2026-12-04 · `P10-17` — D-10-12: widen `/` names, refusing empty and reserved levels (`bridge`, `set`/`get`, `availability`) and overlap with another listed device; grammar and §4 amended, `P10-18` DoD rewritten; F-73 `defer`.
 - 2026-12-04 · `P10-16` — read Zigbee2MQTT 2.14.4 source: validation refuses no reserved words (`bridge/…`, `x/set` accepted), a `/` makes topic levels, `bridge/info` strips three credentials; note `docs/research/2026-12-04-z2m-friendly-names.md`.
-- 2026-12-04 · `P10-12` — measured on the Pi under `mask`/`allow`/`deny`; F-67 fixed (30 s window, `ClassLiveRead`, 40 s deadline); note `docs/research/2026-12-04-extended-read-on-pi.md`; version `1.2.0`; F-68…F-72 filed.

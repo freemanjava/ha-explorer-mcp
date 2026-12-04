@@ -142,7 +142,7 @@ bounds the read. No route carries a query string or a fragment.
 | a slug with `/`, `..`, `%2f`, uppercase, empty, or over 64 bytes | path escape | `P10-06` #5 |
 
 **MQTT — `P10-09`.** There is no gateway here. The lock is what the encoder can emit, plus
-the broker ACL.
+the encoder alone (D-10-13: the Mosquitto App's ACL cannot add a second lock).
 
 | item | exact value | test |
 |---|---|---|
@@ -152,7 +152,7 @@ the broker ACL.
 | client id | `ha-inspector-` plus a random suffix per connection, never configurable (a reused id makes the broker drop the other client, Zigbee2MQTT included) | `P10-09` #9 |
 | SUBSCRIBE | requested QoS 0 only; filters exactly `<base>/bridge/devices`, `<base>/<device>`, `<base>/<device>/availability` | `P10-09` #2, #10 |
 | PUBLISH received at QoS > 0 | protocol error: there is no PUBACK to send | `P10-09` #10 |
-| broker ACL | `topic read <base>/#` and nothing else | `P10-10` #4 |
+| broker ACL | none enforceable: the Mosquitto App grants every login every topic (D-10-13); the login should still be created with no other use | `P10-10` #4, `P10-22` |
 
 ## Decisions
 
@@ -349,6 +349,14 @@ overturn them at review.
 
 Ordered in `NEXT.md`. Each tool box moves the catalog count, the architecture doc §9
 row and the README list with it, as Phase 09 did.
+
+- [x] **D-10-13 — Read-only rests on the encoder alone; no broker-side second layer** — owner, 2026-12-04 `P10-21` (F-66)
+  Evidence: `docs/research/2026-12-04-mosquitto-acl.md` (App 7.1.3, source and Pi). The Mosquitto App's `http`
+  backend answers `/superuser` and `/acl` with 200, so a custom `acl_file` is never reached: a login limited to
+  `topic read zigbee2mqtt/#` still read and wrote `canary/#`. **Decision:** accept it. The lock is what the encoder
+  can emit (D-10-4, D-10-5); `INSTALL.md` §5 stops promising an ACL and says so. **Rejected for now:** a separate
+  listener or per-listener settings, untested and costly. **Amends** the "two locks" of D-10-5 and the
+  `broker ACL` row above. Reopen if a second layer is wanted later.
 
 - [x] **D-10-11 — A live MQTT window may last 30 s, in its own budget class** — owner, 2026-12-04 `P10-12` (F-67)
   The window cap was 60 s inside a 10 s call deadline, so anything above about 9 s could
@@ -787,7 +795,7 @@ row and the README list with it, as Phase 09 did.
 
   `make check` green.
 
-- [ ] **`P10-21` · Verify how the Mosquitto App applies a custom ACL** — F-66
+- [x] **`P10-21` · Verify how the Mosquitto App applies a custom ACL** — F-66
   Evidence only, no tree change beyond the note. The owner asked for this as its own task
   (F-66). Part one, from the Mosquitto App's docs and source, pinned to the Pi's version:
   - how `customize` and `acl_file` are included;
@@ -808,22 +816,21 @@ row and the README list with it, as Phase 09 did.
   observed. The rollback steps are in it, and so is the exact ACL text applied. No credential
   is in it.
 
-- [ ] **`P10-22` · `INSTALL.md` §5: the ACL steps as observed** `blocked:P10-21` — F-66
-  `docs/INSTALL.md` §5 step 1 gets the steps the note proves, in its order, with any line
-  the App's own users need, plus a rollback sentence. The **broker ACL** row of the MQTT
-  table in *Allow/deny lists* stays `topic read <base>/#`, or is corrected to what the note
-  shows; a change in meaning is a finding, not an edit.
-  **DoD:** §5 matches the note line for line, and quotes the ACL text exactly as applied on
-  the Pi. Nothing in §5 claims what the note marks documented-only without saying so.
-  `make check` green.
+- [ ] **`P10-22` · `INSTALL.md` §5: no ACL, and why** (D-10-13) — F-66
+  `docs/INSTALL.md` §5 step 1 loses the ACL block and the "cannot publish" sentence. It says: create a
+  login for this App only; the Mosquitto App grants every login every topic, so read-only is enforced by this binary
+  having no publish code, not by the broker (D-10-13, note `docs/research/2026-12-04-mosquitto-acl.md`). Nothing
+  else in §5 changes. Any other doc line that promises a broker ACL (grep `ACL`) is corrected to match.
+  **DoD:** `grep -n -i 'acl' docs/INSTALL.md` finds only the honest statement; the test of `P10-10` #4 (if it asserts the
+  ACL text) is adjusted to the new wording. `make check` green.
 
-- [ ] **`P10-23` · Observe on the Pi and set the version** `live-verify` `blocked:P10-18,P10-20,P10-22`
+- [ ] **`P10-23` · Observe on the Pi and set the version** `live-verify` `blocked:P10-20,P10-22`
   Deploy the build. Record:
   - what `get_mqtt_messages` answers for the device whose name has `/`, as D-10-12 says it
     should;
   - for `get_dashboard` on the default dashboard, the count of button-cards with entities,
     with the unresolved marker, and with none, against `P10-19`'s counts;
-  - that the ACL from `P10-22` is in place and reads still work.
+  - that `get_mqtt_messages` still reads with the login as §5 now describes it (no ACL, D-10-13).
 
   Set `addon/config.yaml` to `1.3.0`, because `P10-20` adds a response field, which is a
   minor change. If `P10-20` closed without one, set `1.2.1`. The README drift test follows.

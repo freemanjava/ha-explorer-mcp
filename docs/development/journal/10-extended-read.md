@@ -106,3 +106,8 @@ D-10-12 recorded: widen to `/` names under four rules (list membership, grammar,
 Note `docs/research/2026-12-04-button-card-shapes.md`: button-card 4.1.2; the default dashboard is YAML mode, read by masked `grep` in the Terminal App; 38 cards = 32 plain `entity`, 3 `triggers_update` only, 1 `states['…']` in `variables` only, 2 naming nothing; 0 template-inherited.
 **Surprise:** F-68's premise (entity inherited from a template) is not what the owner's dashboard shows, and the UI-mode "Home" dashboard has no button-card at all; 33 more cards sit in popups under `tap_action`.
 **Left open:** `P10-20` must be re-planned (F-74, F-75); `settings`, `tilt` and `extra_styles` templates unread.
+
+### 2026-12-04 · P10-21
+Note `docs/research/2026-12-04-mosquitto-acl.md`: read App 7.1.3 / Mosquitto 2.1.4 / go-auth 3.0.0 source, then observed on the Pi with the owner. The App's nginx answers `/superuser` and `/acl` with 200, so go-auth grants every login first and the native `acl_file` is never reached; `ha_inspector` read and wrote `canary/#` under the ACL.
+**Surprise:** F-66's worry (an ACL cutting off HA and Zigbee2MQTT) and its goal (a read-only layer) are both void: the custom ACL does nothing.
+**Left open:** `get_mqtt_messages` after the change was not run; `P10-22`, `P10-23` need a re-plan.
