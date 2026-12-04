@@ -306,7 +306,7 @@ Public tools should express the engineer’s task, not mirror upstream endpoints
 | 20     | list_apps                  | Supervisor App inventory/state when permitted.                                     |
 | 21     | get_dashboard              | One Lovelace dashboard as structure plus frontend resources; free text withheld (D-10-4, D-10-6). |
 | 22     | get_logs                   | The latest lines of one log (Core, Supervisor, host, App), scrubbed, in untrusted_text (D-10-4, D-10-3). |
-| 23     | get_mqtt_messages          | Retained state and availability of one Zigbee2MQTT device, scrubbed, in untrusted_text (D-10-4, D-10-3). |
+| 23     | get_mqtt_messages          | Retained state and availability of one Zigbee2MQTT device, scrubbed, in untrusted_text (D-10-4, D-10-3). A name with `/` is read unless a level is empty or reserved or another listed device overlaps it; then `unsupported` with the rule (D-10-12). |
 | 24     | analyze_entity_health      | Composite deterministic entity health analysis.                                    |
 | 25     | analyze_integration_health | Composite integration health/outage-correlation analysis.                          |
 | 26     | analyze_automation_health  | Composite automation analysis: run outcomes × dependency windows (D-05-6).         |

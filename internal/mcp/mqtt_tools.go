@@ -95,8 +95,8 @@ func getMQTTMessages(ctx context.Context, reader mqtt.MessageReader, disabled st
 		}
 		return unsupportedMQTT(out, disabled), nil
 	}
-	if strings.Contains(in.Device, "/") {
-		return unsupportedMQTT(out, mqtt.ErrInvalidDeviceName.Error()), nil
+	if err := mqtt.ValidateDeviceName(in.Device); err != nil {
+		return unsupportedMQTT(out, err.Error()), nil
 	}
 
 	known, err := deviceListed(ctx, reader, in.Device)
@@ -108,6 +108,9 @@ func getMQTTMessages(ctx context.Context, reader mqtt.MessageReader, disabled st
 	}
 	if !known.found {
 		return model.MQTTExtract{}, fmt.Errorf("get_mqtt_messages: %w: no Zigbee2MQTT device is named that", ha.ErrNotFound)
+	}
+	if known.overlap != "" {
+		return unsupportedMQTT(out, mqtt.RefuseDeviceName(known.overlap).Error()), nil
 	}
 
 	res, err := reader.Device(ctx, in.Device, time.Duration(in.ListenSeconds)*time.Second)
@@ -132,7 +135,8 @@ func getMQTTMessages(ctx context.Context, reader mqtt.MessageReader, disabled st
 
 // validateMQTTInput refuses what is not a device name or is outside the listen
 // window, before the broker is contacted. '/' is not refused here: a real
-// Zigbee2MQTT name can contain it, and the design answers it `unsupported`.
+// Zigbee2MQTT name can contain it, and D-10-12 decides it later through
+// mqtt.ValidateDeviceName and the overlap check, answering `unsupported`.
 func validateMQTTInput(in GetMQTTMessagesInput) error {
 	switch {
 	case in.Device == "":
@@ -147,11 +151,18 @@ func validateMQTTInput(in GetMQTTMessagesInput) error {
 	return nil
 }
 
-type deviceLookup struct{ listPublished, found bool }
+// deviceLookup is what the bridge's own list says about one name. overlap is
+// the refusal reason of D-10-12 rule 4, empty when none applies.
+type deviceLookup struct {
+	listPublished, found bool
+	overlap              string
+}
 
-// deviceListed looks the name up in the retained bridge/devices message. The
-// payload is parsed only to compare names, never to decide behavior from
-// anything else in it (rule 6).
+// deviceListed looks the name up in the retained bridge/devices message and
+// applies D-10-12 rule 4 in the same pass: another listed device named after a
+// leading part of this name, or `<name>/availability`, would put an exact
+// filter on that device's topics. The payload is parsed only to compare names,
+// never to decide behavior from anything else in it (rule 6).
 func deviceListed(ctx context.Context, reader mqtt.MessageReader, device string) (deviceLookup, error) {
 	res, err := reader.Devices(ctx)
 	if err != nil {
@@ -167,12 +178,18 @@ func deviceListed(ctx context.Context, reader mqtt.MessageReader, device string)
 		if err := json.Unmarshal([]byte(m.Payload), &list); err != nil {
 			return deviceLookup{}, fmt.Errorf("%w: the bridge device list is not a JSON array", ha.ErrUnexpectedMessage)
 		}
+		out := deviceLookup{listPublished: true}
 		for _, d := range list {
-			if d.FriendlyName == device {
-				return deviceLookup{listPublished: true, found: true}, nil
+			switch {
+			case d.FriendlyName == device:
+				out.found = true
+			case strings.HasPrefix(device, d.FriendlyName+"/"):
+				out.overlap = "another listed device is named after a leading part of the device name, so its topics could be that device's"
+			case d.FriendlyName == device+"/availability":
+				out.overlap = "another listed device is named like this device's availability topic"
 			}
 		}
-		return deviceLookup{listPublished: true}, nil
+		return out, nil
 	}
 	return deviceLookup{}, nil
 }

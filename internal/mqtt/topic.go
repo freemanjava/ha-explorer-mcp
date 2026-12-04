@@ -3,6 +3,7 @@ package mqtt
 import (
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -53,16 +54,82 @@ func bridgeDevicesSubscription(base string) []subscription {
 	return []subscription{{topic: base + "/bridge/devices", kind: KindBridgeDevices}}
 }
 
+// deviceRenameHint ends every refusal reason: the name is the only thing the
+// caller can change, and it is changed in Zigbee2MQTT, never here.
+const deviceRenameHint = "renaming the device in Zigbee2MQTT makes it readable"
+
+// RefuseDeviceName builds the refusal for one failed rule of D-10-12. The
+// reason names the rule and never the name, which is data (rule 6).
+func RefuseDeviceName(rule string) error {
+	return fmt.Errorf("%w: %s; %s", ErrInvalidDeviceName, rule, deviceRenameHint)
+}
+
+// ValidateDeviceName applies D-10-12 rules 2 and 3 to a Zigbee2MQTT friendly
+// name: the grammar, then the levels that would put an exact filter on a topic
+// belonging to something else (`bridge/...`, command topics, another device's
+// availability). It is the one copy of those rules: the tool calls it before
+// the broker is contacted and deviceSubscriptions calls it again, so the lock
+// holds for any caller. Rule 4 (overlap with another listed device) needs the
+// device list and lives with the lookup.
+func ValidateDeviceName(name string) error {
+	if name == "" || len(name) > maxStringBytes || !utf8.ValidString(name) {
+		return RefuseDeviceName("the device name is empty, too long, or not UTF-8")
+	}
+	if strings.ContainsAny(name, "+#\x00") || strings.ContainsFunc(name, unicode.IsControl) {
+		return RefuseDeviceName("the device name contains '+', '#', NUL or a control character")
+	}
+	levels := strings.Split(name, "/")
+	for _, level := range levels {
+		if level == "" {
+			return RefuseDeviceName("the device name has an empty topic level (leading, trailing or doubled '/')")
+		}
+	}
+	// ASCII case-insensitive on purpose: over-refusing is the safe error, and
+	// the check does not depend on how a regex flag folds Unicode.
+	if equalFoldASCII(levels[0], "bridge") {
+		return RefuseDeviceName("the device name starts with the reserved level 'bridge'")
+	}
+	for _, level := range levels[1:] {
+		if equalFoldASCII(level, "set") || equalFoldASCII(level, "get") {
+			return RefuseDeviceName("the device name has a later level 'set' or 'get', which Zigbee2MQTT reads as a command topic")
+		}
+	}
+	if len(levels) > 1 && equalFoldASCII(levels[len(levels)-1], "availability") {
+		return RefuseDeviceName("the device name ends in 'availability', another entity's availability topic")
+	}
+	return nil
+}
+
+func equalFoldASCII(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := 0; i < len(a); i++ {
+		x, y := a[i], b[i]
+		if 'A' <= x && x <= 'Z' {
+			x += 'a' - 'A'
+		}
+		if 'A' <= y && y <= 'Z' {
+			y += 'a' - 'A'
+		}
+		if x != y {
+			return false
+		}
+	}
+	return true
+}
+
 // deviceSubscriptions builds the two filters Device sends from the validated
-// base topic and one name, which must be exactly one topic level.
+// base topic and one name that ValidateDeviceName accepts. The name may span
+// levels (D-10-12); both filters stay exact, under the base, with no wildcard.
 func deviceSubscriptions(base, device string) ([]subscription, error) {
 	const availabilitySuffix = "/availability"
-	if device == "" || strings.ContainsAny(device, "+#/\x00") || !utf8.ValidString(device) {
-		return nil, ErrInvalidDeviceName
+	if err := ValidateDeviceName(device); err != nil {
+		return nil, err
 	}
 	state := base + "/" + device
 	if len(state)+len(availabilitySuffix) > maxStringBytes {
-		return nil, ErrInvalidDeviceName
+		return nil, RefuseDeviceName("the device name makes the topic too long")
 	}
 	return []subscription{
 		{topic: state, kind: KindState},

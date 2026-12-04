@@ -725,7 +725,7 @@ row and the README list with it, as Phase 09 did.
   **DoD:** D-10-12 is recorded with what it rejects. The grammar is amended or explicitly
   confirmed. `P10-18`'s DoD matches the decision. No code.
 
-- [ ] **`P10-18` · `get_mqtt_messages` applies D-10-12** — F-69
+- [x] **`P10-18` · `get_mqtt_messages` applies D-10-12** — F-69
   D-10-12 decided (a), widen. Rules 2 and 3 (grammar, reserved levels) go into one exported
   function in `internal/mqtt/topic.go` (`ValidateDeviceName`). `deviceSubscriptions` calls it,
   so the lock stays with the package that builds and emits the topic (P10-01's MQTT table).

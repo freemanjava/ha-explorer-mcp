@@ -19,11 +19,12 @@ var (
 	// per-request answer.
 	ErrInvalidConfig = errors.New("mqtt: invalid configuration")
 
-	// ErrInvalidDeviceName indicates a device name that cannot be addressed as
-	// exactly one topic level: empty, containing '+', '#', '/' or NUL, or not
-	// valid UTF-8. The design notes answer a real Zigbee2MQTT name with '/' as
-	// unsupported, with this reason, rather than widening the topic.
-	ErrInvalidDeviceName = fmt.Errorf("%w: mqtt: device name is not exactly one topic level (empty, or contains '+', '#', '/' or NUL)", ha.ErrUnsupported)
+	// ErrInvalidDeviceName indicates a device name whose topics could not be
+	// read safely (D-10-12): outside the grammar, a reserved level, or an
+	// overlap with another device. Each failed rule wraps it with its own
+	// reason, which says renaming the device in Zigbee2MQTT makes it readable
+	// and never echoes the name. It is `unsupported`, not an error.
+	ErrInvalidDeviceName = fmt.Errorf("%w: mqtt: device name cannot be read", ha.ErrUnsupported)
 
 	// ErrRefused indicates the broker refused this client: a CONNACK return
 	// code, or a SUBACK failure for a filter the ACL does not grant. The

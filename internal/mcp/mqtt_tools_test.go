@@ -162,17 +162,78 @@ func TestGetMQTTMessages_Validation_RefusedBeforeAnyRead(t *testing.T) {
 	}
 }
 
-// A real Zigbee2MQTT name can contain '/', which would be two topic levels: the
-// design answers it unsupported with a reason, not a widened topic, and never
-// reaches the broker.
-func TestGetMQTTMessages_SlashInName_UnsupportedWithReason(t *testing.T) {
-	reader := newFakeMQTT()
-	out, err := runMQTT(t, reader, GetMQTTMessagesInput{Device: "Living/Lamp"})
-	if err != nil || !out.Unsupported || out.UnsupportedReason == "" {
-		t.Errorf("out = %+v err = %v, want unsupported with a reason", out, err)
+// D-10-12 #2: grammar and reserved levels are answered unsupported with the
+// rule's reason, never the name, and the broker is not contacted.
+func TestGetMQTTMessages_RefusedNames_UnsupportedBrokerUntouched(t *testing.T) {
+	for _, name := range []string{"a//b", "/a", "a/", "bridge", "bridge/x", "Bridge/x", "x/set", "x/get/y", "x/SET", "x/availability", "Kitchen/set"} {
+		reader := newFakeMQTT()
+		reader.devices = bridgeList(name)
+		out, err := runMQTT(t, reader, GetMQTTMessagesInput{Device: name})
+		if err != nil || !out.Unsupported || !strings.Contains(out.UnsupportedReason, "renaming the device in Zigbee2MQTT") {
+			t.Errorf("%q: out = %+v err = %v, want unsupported with a reason", name, out, err)
+		}
+		if strings.Contains(out.UnsupportedReason, "Kitchen") {
+			t.Errorf("%q: the reason echoes the name: %q", name, out.UnsupportedReason)
+		}
+		if reader.devicesCalls+reader.deviceCalls != 0 {
+			t.Errorf("%q: reached the broker", name)
+		}
 	}
-	if reader.devicesCalls+reader.deviceCalls != 0 {
-		t.Error("reached the broker")
+}
+
+// D-10-12 #1/#2: a listed name with '/' is read, and set/x and get are accepted.
+func TestGetMQTTMessages_SlashName_Listed_Read(t *testing.T) {
+	for _, name := range []string{"a/b", "set/x", "get"} {
+		reader := newFakeMQTT(stateMsg(`{"state":"ON"}`, true))
+		reader.devices = bridgeList(name)
+		out, err := runMQTT(t, reader, GetMQTTMessagesInput{Device: name})
+		if err != nil || out.Unsupported || len(out.Messages) != 1 || reader.askedDevice != name {
+			t.Errorf("%q: out = %+v err = %v asked = %q", name, out, err, reader.askedDevice)
+		}
+	}
+}
+
+// D-10-12 #3: another listed device that owns a leading part of the name, or
+// its availability topic, makes the exact filters someone else's.
+func TestGetMQTTMessages_Overlap_UnsupportedOnlyListFetched(t *testing.T) {
+	for _, tc := range []struct {
+		device string
+		list   []string
+	}{
+		{"a/b", []string{"a", "a/b"}},
+		{"a/b/c", []string{"a/b", "a/b/c"}},
+		{"x", []string{"x", "x/availability"}},
+	} {
+		reader := newFakeMQTT()
+		reader.devices = bridgeList(tc.list...)
+		out, err := runMQTT(t, reader, GetMQTTMessagesInput{Device: tc.device})
+		if err != nil || !out.Unsupported || !strings.Contains(out.UnsupportedReason, "renaming the device in Zigbee2MQTT") {
+			t.Errorf("%q: out = %+v err = %v, want unsupported", tc.device, out, err)
+		}
+		if reader.devicesCalls != 1 || reader.deviceCalls != 0 {
+			t.Errorf("%q: devices %d, device %d calls; want list only", tc.device, reader.devicesCalls, reader.deviceCalls)
+		}
+	}
+}
+
+// D-10-12 #4: a grammar-valid name the bridge does not list is not found.
+func TestGetMQTTMessages_SlashName_Unlisted_NotFound(t *testing.T) {
+	reader := newFakeMQTT()
+	_, err := runMQTT(t, reader, GetMQTTMessagesInput{Device: "Living/Lamp"})
+	if !errors.Is(err, ha.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+	if reader.devicesCalls != 1 || reader.deviceCalls != 0 {
+		t.Errorf("devices %d, device %d calls; want list only", reader.devicesCalls, reader.deviceCalls)
+	}
+}
+
+// The same refusal, through the server rather than the function.
+func TestGetMQTTMessages_ReservedName_ThroughServer_Unsupported(t *testing.T) {
+	reader := newFakeMQTT()
+	out, _, err := callMQTT(t, mqttOptions(reader, policy.Profile{}), map[string]any{"device": "bridge/x"})
+	if err != nil || !out.Unsupported || reader.devicesCalls != 0 {
+		t.Errorf("out = %+v err = %v calls = %d", out, err, reader.devicesCalls)
 	}
 }
 
