@@ -96,12 +96,14 @@ func TestAddonManifestSecurityPosture(t *testing.T) {
 		}
 	}
 
-	// hassio_role must stay unset (the default role) — a role above default
-	// would grant broad /core/.+ or /host/.+ write access, which doc §15.2
-	// rules out for observer v1 (phase 00 "Supervisor permission level"
-	// decision, 2026-08-25).
-	if role, present := m.scalars["hassio_role"]; present {
-		t.Errorf("hassio_role must stay unset (the default role), got %q", role)
+	// hassio_role is exactly manager (D-10-2, ADR-014): the first role that
+	// grants App, host and Supervisor logs. It is pinned rather than merely
+	// present, so neither admin nor a silent drop back to default passes. At
+	// manager the role no longer bounds Supervisor writes; the read-only lock
+	// is internal/ha/gateway.go's GET allow-list, asserted path by path in
+	// internal/ha/gateway_logroutes_test.go (P10-06).
+	if role := m.scalars["hassio_role"]; role != "manager" {
+		t.Errorf("hassio_role = %q, want exactly %q (D-10-2)", role, "manager")
 	}
 
 	for _, entry := range m.mapList {

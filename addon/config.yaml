@@ -23,16 +23,20 @@ init: false
 # regardless of hassio_api (F-13) — the read-only guarantee is enforced by
 # internal/ha/gateway.go's allow-list and named deny set (P1-07).
 #
-# hassio_api: true at the default role (hassio_role unset) grants only paths
-# ending in /info — /supervisor/info (which embeds the installed-App
-# inventory), /os/info, /host/info, /resolution/info, /network/info,
-# /hardware/info, /jobs/info — plus what api_bypass already granted at false
-# (/info, /addons/self/*). It grants no */stats beyond this App's own and no
-# write-capable path whatsoever: a role above default would (docs/research/
-# 2026-08-23-supervisor-permissions.md; phase 00 "Supervisor permission
-# level" decision, 2026-08-25).
+# hassio_role: manager (D-10-2, ADR-014) is the first role that grants App,
+# host and Supervisor logs (/addons/<slug>/logs, /host/logs, /supervisor/logs;
+# /core/logs already opens at homeassistant). The role NO LONGER BOUNDS
+# SUPERVISOR WRITES: Supervisor's role check ignores the HTTP method, so for
+# this token Supervisor itself would allow App install/update/uninstall, host
+# reboot, network changes, backups and Core restart. Read-only towards
+# Supervisor rests entirely on internal/ha/gateway.go: GET only, an exact
+# allow-list of nine paths plus /addons/{slug}/logs with the slug checked by
+# grammar, and a test that walks every write-capable family manager grants
+# (internal/ha/gateway_logroutes_test.go, P10-06). Widening that allow-list is
+# a new security review, not an edit (phase 10 Design Notes).
 homeassistant_api: true
 hassio_api: true
+hassio_role: manager
 docker_api: false
 host_network: false
 full_access: false

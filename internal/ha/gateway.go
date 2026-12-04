@@ -3,6 +3,8 @@ package ha
 import (
 	"fmt"
 	"net/http"
+	"regexp"
+	"strings"
 )
 
 // The WebSocket commands this binary is permitted to send. Every entry was
@@ -125,14 +127,19 @@ func checkCommand(name string) error {
 }
 
 // The Supervisor REST endpoints this binary is permitted to request, as exact
-// paths — never a prefix or pattern rule, for the same reason as
-// the command allow-list. Every entry is granted by hassio_api: true at the
-// **default** role and nothing above it (phase 00 "Supervisor permission
-// level" decision, 2026-08-25): each is commented with the evidence row in
-// docs/research/2026-08-23-supervisor-permissions.md that established it.
-// Notably absent: any */stats route beyond the App's own, /addons (the
-// manager-only collection), /core/.+ and /host/.+ beyond /host/info — all of
-// them need a role this project deliberately does not request.
+// paths — never a prefix or pattern rule, for the same reason as the command
+// allow-list. Each is commented with the evidence that established it.
+//
+// Since D-10-2 the App runs at hassio_role: manager, and Supervisor's role
+// check ignores the HTTP method: for this token Supervisor itself would allow
+// App install/uninstall, host reboot and Core restart. The role therefore
+// bounds nothing useful, and this table plus the GET-only method check are the
+// whole read-only lock towards Supervisor (ADR-014). Notably absent, though
+// manager grants them: every write family, /backups* (a whole backup), /addons
+// and /addons/<slug>/info (other Apps' configured options), /services* (the
+// HA integration's broker login, D-10-8), /auth*, /discovery*, the log
+// follow/boots/latest/identifiers variants, and /core/api/* — Core is reached
+// only through its own gateway (phase 10 Design Notes, P10-01).
 const (
 	SupervisorRouteInfo           = "/info"              // api_bypass — granted at hassio_api: false too
 	SupervisorRouteSupervisorInfo = "/supervisor/info"   // default role — embeds the App inventory (addons[])
@@ -140,11 +147,20 @@ const (
 	SupervisorRouteHostInfo       = "/host/info"         // default role
 	SupervisorRouteResolutionInfo = "/resolution/info"   // default role
 	SupervisorRouteAddonSelfStats = "/addons/self/stats" // api_bypass — this App's own container only
+
+	// Logs (P10-06, D-10-2). All four shapes observed answering 200 text/plain
+	// on the Pi by P10-02, through Core's /api/hassio proxy
+	// (docs/research/2026-12-03-extended-read-sources.md). Only the bare routes:
+	// their default answer is already a bounded tail (the last 100 lines).
+	SupervisorRouteCoreLogs       = "/core/logs"       // homeassistant role, which manager includes
+	SupervisorRouteSupervisorLogs = "/supervisor/logs" // manager
+	SupervisorRouteHostLogs       = "/host/logs"       // manager
 )
 
 // allowedSupervisorRoutes is an exact-match set of concrete paths. None of
 // these carries a path parameter — every one names a fixed Supervisor
-// resource — so a parameter can never widen the surface.
+// resource — so a parameter can never widen the surface. The single
+// parameterized shape, an App's log, is matched by isAppLogsRoute instead.
 var allowedSupervisorRoutes = map[string]struct{}{
 	SupervisorRouteInfo:           {},
 	SupervisorRouteSupervisorInfo: {},
@@ -152,6 +168,40 @@ var allowedSupervisorRoutes = map[string]struct{}{
 	SupervisorRouteHostInfo:       {},
 	SupervisorRouteResolutionInfo: {},
 	SupervisorRouteAddonSelfStats: {},
+	SupervisorRouteCoreLogs:       {},
+	SupervisorRouteSupervisorLogs: {},
+	SupervisorRouteHostLogs:       {},
+}
+
+// The one parameterized Supervisor route: /addons/{slug}/logs, manager role
+// (P10-06). Exactly three segments, enforced by the slug grammar rather than
+// by splitting, because the grammar excludes "/".
+const (
+	appLogsRoutePrefix = "/addons/"
+	appLogsRouteSuffix = "/logs"
+)
+
+// appSlugPattern is the App slug grammar from the phase 10 Design Notes
+// (P10-01). It excludes "/", ".", "%", "?", "#", "\", whitespace, NUL and
+// uppercase by construction, so a slug can neither escape the path nor smuggle
+// a query or an encoded separator. RE2's "$" without (?m) anchors at the end
+// of the text only, so a trailing newline does not slip past it.
+var appSlugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+
+// isAppLogsRoute reports whether route is exactly /addons/{slug}/logs with a
+// slug that passes the grammar. Whether that App is installed is the tool's
+// question (D-10-4), not the gateway's: the gateway decides only what shape
+// may leave the process.
+func isAppLogsRoute(route string) bool {
+	rest, ok := strings.CutPrefix(route, appLogsRoutePrefix)
+	if !ok {
+		return false
+	}
+	slug, ok := strings.CutSuffix(rest, appLogsRouteSuffix)
+	if !ok {
+		return false
+	}
+	return appSlugPattern.MatchString(slug)
 }
 
 // checkSupervisorRoute decides whether a Supervisor REST request may be
@@ -162,8 +212,11 @@ func checkSupervisorRoute(method, route string) error {
 	if method != http.MethodGet {
 		return fmt.Errorf("%w: Supervisor method %q is not permitted; this binary issues GET only", ErrPolicyDenied, method)
 	}
-	if _, ok := allowedSupervisorRoutes[route]; !ok {
-		return fmt.Errorf("%w: Supervisor route %q is not allow-listed", ErrPolicyDenied, route)
+	if _, ok := allowedSupervisorRoutes[route]; ok {
+		return nil
 	}
-	return nil
+	if isAppLogsRoute(route) {
+		return nil
+	}
+	return fmt.Errorf("%w: Supervisor route %q is not allow-listed", ErrPolicyDenied, route)
 }

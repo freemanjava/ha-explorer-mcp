@@ -80,8 +80,8 @@ type SystemHealth struct {
 	Healthy           bool
 
 	// AddonCPUPercent and AddonMemoryPercent are this App's own container
-	// resource use — never another App's or Core's (CLAUDE.md rule 5; the
-	// manager role that would grant either is deliberately not requested).
+	// resource use — never another App's or Core's (CLAUDE.md rule 5). The
+	// manager role grants both since D-10-2; the gateway allow-lists neither.
 	AddonCPUPercent    float64
 	AddonMemoryPercent float64
 
